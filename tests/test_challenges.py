@@ -532,13 +532,13 @@ def test_the_ring_fills_clockwise_from_twelve_in_the_next_tiers_colour():
     assert tier_color('Bronze ') == TIER_COLORS['BRONZE'] and tier_color('6K') == GOLD
 
 
-def test_the_ring_number_drops_its_comma_then_shrinks():
+def test_the_ring_number_keeps_its_comma_and_shrinks():
     initialize_fonts(64)
     from display.ui.challenge_screen import ring_number
 
     assert ring_number('5,503') == (loaded_fonts['title_bold'], '5,503')
-    assert ring_number('18,000') == (loaded_fonts['title_bold'], '18000')
-    assert ring_number('123,456') == (loaded_fonts['titles'], '123456')
+    assert ring_number('18,000') == (loaded_fonts['titles'], '18,000')  # Jen's ANNUAL 2026 showed 15010
+    assert ring_number('123,456') == (loaded_fonts['title_bold'], '123K')
     assert ring_number('12,345,678')[1] == '12346K'
     assert compact_number('abc') == 'abc' and compact_number('999') == '999'
 
@@ -601,8 +601,8 @@ INTRO_CASES = [
     slim_challenge(entry()),
     slim_challenge(entry('Supercalifragilisticexpialidocious', 1, '1', 'workouts', ('Unearned', 0), ('Bronze', 15), '14')),
     slim_challenge(entry('November 2026 Cycling Challenge', 43.5, '43.5', 'miles', ('Unearned', 0), ('Bronze', 50), '6.5')),
-    slim_challenge(LARGEST[2]),  # 18,000: drops its comma
-    slim_challenge(LARGEST[3]),  # 123,456: smaller font
+    slim_challenge(LARGEST[2]),  # 18,000: smaller font, comma kept
+    slim_challenge(LARGEST[3]),  # 123,456: 123K
     slim_challenge(
         entry('November 2026 Rowing Challenge', 12345678, '12,345,678', 'meters', ('Gold', 100000), ('Platinum', 250000000), '1')
     ),  # 12346K

@@ -566,7 +566,9 @@ def test_the_32_row_bottom_line_puts_2x_left_when_both_fit():
     gold = draw(club_page(LARGEST[5], None, NOW), 32)
     assert lit(gold, BOOST, range(24, 32)), '2X with 9,000 TO GO'
     champion = draw(club_page(LARGEST[6], None, NOW), 32)
-    assert not lit(champion, BOOST, range(24, 32)), '15,000 TO LEGEND alone, centred'
+    assert lit(champion, BOOST, range(24, 32)), '2X with 15,000 TO GO (TO LEGEND is too wide with its comma)'
+    far = draw(club_page({**LARGEST[6], 'to_next': 123456}, None, NOW), 32)
+    assert not lit(far, BOOST, range(24, 32)), '123,456 TO GO alone, centred'
 
 
 def test_a_legend_has_a_full_bar_and_top_level():
@@ -591,13 +593,14 @@ def test_lines_shorten_to_fit():
     font = loaded_fonts['info']
     state = club_page(LARGEST[5], None, NOW)
     assert next_line(state, font, 100) == '9,000 TO CHAMPION'
-    assert next_line(state, font, 64) == '9000 TO CHAMPION'
+    assert next_line(state, font, 64) == '9,000 TO GO'  # never without its comma (Jen's 14238 TO LEGEND)
     assert next_line(state, font, 62) == '9,000 TO GO'
+    assert next_line({**state, 'to_next': 14238, 'next': 'LEGEND'}, font, 62) == '14,238 TO GO'
     assert next_line({**state, 'to_next': None}, font, 62) == ''
     assert points_line(123456, font, 44) == '123,456 PTS'
-    assert points_line(123456, font, 40) == '123456 PTS'
+    assert points_line(123456, font, 40) == '123,456'
     assert points_line(1234567, font, 36) == '1,234,567'
-    assert points_line(1234567, font, 30) == '1234567'
+    assert points_line(1234567, font, 30) == ''
     assert points_line(1234567, font, 2) == ''
 
 
