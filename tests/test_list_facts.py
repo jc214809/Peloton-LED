@@ -13,7 +13,8 @@ NOW = datetime(2026, 11, 8, 17, 0, tzinfo=UTC)
 
 
 def _saved_demo_log(tmp_path, complete=True):
-    log = demo_log(NOW)
+    # `main` reads the real clock, so the log ends now: built at NOW, its last 30 days are empty a month later.
+    log = demo_log(datetime.now(UTC))
     log.path = tmp_path / 'dashboard-cache-rider.workouts.json'
     log.backfill['complete'] = complete
     log.save()
