@@ -19,6 +19,7 @@ Planned work. Each item is one branch and one PR into `develop-beta`; delete it 
 31 Redraw the 64x32 contact sheets ── independent
 32 Judge the bike on output against the class plan ── after the missed-callout rule; reshapes 25-27 and the CADENCE/RESISTANCE LOW flags
 36 Personal Bests page ── after the PR card's Best Times (#156)
+37 Overall or Peloton workout counts, per rider ── independent
 ```
 
 Suggested order: 1, then the remaining items. Item 1 adds frames to a screen that shares its page time across frames (`peloton/screen_times.py`), so more stats mean a longer minimum page. Icon touch-ups (22) whenever Joel has time.
@@ -346,6 +347,14 @@ Joel's words, 2026-11-22, as he said them:
 > Also, can we look into other PRs, like mile? Today I had 3 different personal bests. Maybe they're not PRs, but we should maybe create a section for personal bests.
 
 The first half is built: the PR card now lists every record a workout broke, the Tread's and the Row's Best Times included (#156, 2026-11-22). This is the second half, a rotation page of the rider's bests. Mocked with real data the same day (`pb-page.png`, not in the repo): P1 Best Times only (the Tread distances with the date each was set; up to 6 on 64x64, 4 on 64x32, so more take turns), P2 one page per discipline of its output record by class length (up to 7 pages for Joel), P3 the newest bests across everything (compact, but labels like `ROW BC 30` read badly). Recommended P1; Joel hasn't picked. Data: the board reads `/api/user/{id}/personal_records` every refresh (since 2026-11-22, #156), which has both Best Times groups (`running_metric_splits`, `rowing_metric_splits`: `peloton/stats/records.py` `is_best_times_group`), and saves every record, Best Times included (`seconds`, `label`, the `previous` one), in the snapshot's `personal_records`: the page can read that table, no new persisted key. Size it for the longest labels (`HALF MARATHON`, `MARATHON 4:59:59`) on both heights. Depends on: nothing.
+
+### 37. Per-rider setting: Overall or Peloton workout counts
+Joel's words, 2026-12-09, as he said them:
+> I think that milestones and celebrations should always be that, but it would be confusing to have them like that. So can we add a setting in the settings page to allow the user to define what they want it to be? Let's make it per user too, if we can.
+
+Found 2026-12-09: the board said 211 walks while Peloton said "1 away from 200". The app's overview page has two sections, "Peloton" and "Overall". `/api/user/{id}/overview` returns both: `workout_counts` (Overall, what the board reads today, same as `/api/me`'s) and `first_party_or_partner_3p_workout_counts` (Peloton: Peloton plus partner apps, leaving out non-partner imports such as watch-synced walks; `user_has_imported_non_partner_3p_workout` says whether a rider has any). Joel that day: total 2182 vs 2164, Walking 211 vs 199, Running 157 vs 156, Cardio 95 vs 90. The 12 extra walks are the log's rows with `counts_for_streaks` False (`is_3p_fit_feed_workout_excluded_from_streaks`). Peloton's milestone badges use the Peloton count, so the board celebrated walking:200 12 walks early.
+
+Plan: one per-rider setting (in `users[]`, edited on the settings page per rider), `overall` or `peloton`, driving every count the board shows and celebrates together (totals page, discipline milestones and celebrations, name-page facts that read the totals), so they never disagree. Default `overall` (today's behaviour). Parse the second list in `peloton/stats/totals.py`; keep both in the snapshot so switching needs no refetch. Decide what to do with milestones already celebrated on the other count (e.g. Joel's walking:200 at 199). Depends on: nothing.
 
 ## Joel, by hand
 

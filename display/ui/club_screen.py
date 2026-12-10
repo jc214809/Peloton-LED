@@ -206,18 +206,18 @@ def _first_fitting(font, width, lines):
 
 
 def points_line(points, font, width):
-    """`13,659 PTS`, else without the comma, else the number alone."""
-    return _first_fitting(font, width, (f'{points:,} PTS', f'{points} PTS', f'{points:,}', f'{points}'))
+    """`13,659 PTS`, else the number alone (always with its comma)."""
+    return _first_fitting(font, width, (f'{points:,} PTS', f'{points:,}'))
 
 
 def next_line(state, font, width):
-    """`1,341 TO CHAMPION`, else without the comma, else `1,341 TO GO`; `TOP LEVEL` with no level above."""
+    """`1,341 TO CHAMPION`, else `1,341 TO GO` (always with its comma); `TOP LEVEL` with no level above."""
     following, to_next = state.get('next'), state.get('to_next')
     if not following:
         return _first_fitting(font, width, ('TOP LEVEL',))
     if to_next is None:
         return ''
-    return _first_fitting(font, width, (f'{to_next:,} TO {following}', f'{to_next} TO {following}', f'{to_next:,} TO GO', f'{to_next:,}'))
+    return _first_fitting(font, width, (f'{to_next:,} TO {following}', f'{to_next:,} TO GO', f'{to_next:,}'))
 
 
 def fitted_level(level, fonts, width):
@@ -278,7 +278,7 @@ class ClubScreen(Screen):
         following, to_next = state['next'], state['to_next']
         if following and to_next is not None:
             # Two lines: `1,341 TO`, then the next level in its own colour.
-            _centre(matrix, fonts['stats'], TO_Y_64, WHITE, _first_fitting(fonts['stats'], 62, (f'{to_next:,} TO', f'{to_next} TO')))
+            _centre(matrix, fonts['stats'], TO_Y_64, WHITE, f'{to_next:,} TO')
             font, name = fitted_level(following, [fonts['stats']], 62)
             _centre(matrix, font, NEXT_Y_64, TEXT_COLORS[gem_kind(following)], name)
             bottom_left = max((matrix.width - get_text_width(font, name) + 1) // 2, 0)

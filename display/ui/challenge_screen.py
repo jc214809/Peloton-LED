@@ -258,10 +258,9 @@ def compact_number(shown):
 
 
 def ring_number(shown):
-    """(font, text) for the number inside the ring: with its comma in 6x13B, without it, smaller, else 123K."""
+    """(font, text) for the number inside the ring: in 6x13B, else smaller, else 123K; never without its comma."""
     bold, small = loaded_fonts['title_bold'], loaded_fonts['titles']
-    plain = shown.replace(',', '')
-    for font, text in ((bold, shown), (bold, plain), (small, plain)):
+    for font, text in ((bold, shown), (small, shown)):
         if get_text_width(font, text) <= RING_NUMBER_WIDTH:
             return font, text
     return bold, compact_number(shown)
@@ -317,8 +316,8 @@ class ChallengeScreen(Screen):
         cx = RING_CENTRE[0]
         font, final = ring_number(state['shown'])
         number = counted_shown(state['shown'], grown)
-        if final != state['shown']:  # the final figure lost its comma, or went to `123K`: the count does too
-            number = number.replace(',', '') if final == state['shown'].replace(',', '') else compact_number(number)
+        if final != state['shown']:  # the final figure went to `123K`: the count does too
+            number = compact_number(number)
         _centre_at(matrix, font, cx, 36, WHITE, number)
         unit = state['unit']
         while unit and get_text_width(fonts['stats'], unit) > RING_UNIT_WIDTH:
