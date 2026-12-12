@@ -53,6 +53,7 @@
       "minutes": 0,
       "workouts": 0
     },
+    "workout_counts": "overall",
     "workout_insights": false
   },
   "matrix": {

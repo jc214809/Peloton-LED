@@ -27,6 +27,7 @@ from .feeds.booked_classes import TAKEOVER_MAX_MINUTES
 from .screen_times import retire_zero_times
 from .selection import normalize_discipline
 from .stats.journey import DEFAULT_JOURNEY, DISTANCE_DISCIPLINES
+from .stats.totals import COUNT_KINDS
 
 logger = logging.getLogger('peloton-led.config')
 
@@ -73,6 +74,9 @@ DEFAULTS = {
     # The Next class page takes over the panel this many minutes before a booked class starts
     # (0 is off, up to TAKEOVER_MAX_MINUTES); only with next_class in rotation.
     'next_class_takeover_minutes': 5,
+    # Which of Peloton's counts the totals, milestones and celebrations use (peloton/stats/totals.py COUNT_KINDS):
+    # overall (every workout, imports too) or peloton (leaves out non-partner imports, as Peloton's badges do).
+    'workout_counts': 'overall',
     # Workout compare: the latest-workout page ends with one insight against similar earlier workouts.
     'workout_insights': False,
     'streak_reminder_day': 5,
@@ -108,37 +112,9 @@ GPIO_MAPPINGS = ('regular', 'adafruit-hat', 'adafruit-hat-pwm')
 # so older config files load, but they no longer do anything.
 RETIRED_DISPLAY_KEYS = ('history_days', 'history_limit', 'history_page_size', 'history_max_pages', 'instructor_tally_max_pages')
 
-ROTATION_SECTIONS = {
-    'latest_workouts',
-    'username',
-    'streaks',
-    'versus',
-    'total_workouts',
-    'next_milestone',
-    'lifetime',
-    'journey',
-    'heatmap',
-    'milestones',
-    'goals',
-    'challenges',
-    'next_class',
-    'club',
-}
-DURATION_SECTIONS = {
-    'latest_workouts',
-    'username',
-    'streaks',
-    'versus',
-    'next_milestone',
-    'lifetime',
-    'journey',
-    'heatmap',
-    'milestones',
-    'goals',
-    'challenges',
-    'next_class',
-    'club',
-}
+# Every screen the rotation can hold (the default rotation has them all); all but total_workouts have a time.
+ROTATION_SECTIONS = set(DEFAULTS['rotation'])
+DURATION_SECTIONS = ROTATION_SECTIONS - {'total_workouts'}
 
 
 def user_slug(name):
@@ -400,6 +376,8 @@ _MILESTONES_RULES = [
     _normalize_milestones,
 ]
 
+_WORKOUT_COUNTS_RULES = [Rule('workout_counts', lambda value: value in COUNT_KINDS, '{prefix}workout_counts must be overall or peloton')]
+
 _JOURNEY_SHAPE = [Rule('journey', _has_journey_keys, '{prefix}journey needs from, to and miles')]
 
 _JOURNEY_RULES = [
@@ -515,6 +493,7 @@ _DISPLAY_RULES = [
     ),
     *_WEEKLY_GOALS_RULES,
     *_MILESTONES_RULES,
+    *_WORKOUT_COUNTS_RULES,
     _validate_journey,
     Rule('streak_reminder_day', or_none(whole_number(0, 6)), 'display.streak_reminder_day must be 0 (Monday) to 6 (Sunday), or null'),
     Rule('milestone_step', whole_number(0), 'display.milestone_step must be a non-negative integer'),
@@ -542,6 +521,8 @@ def _validate_user(path, user, prefix, seen):
         run(_WEEKLY_GOALS_RULES, path, user, prefix)
     if 'milestones' in user:
         run(_MILESTONES_RULES, path, user, prefix)
+    if 'workout_counts' in user:
+        run(_WORKOUT_COUNTS_RULES, path, user, prefix)
     if 'journey' in user:
         _validate_journey(path, user, prefix)
 

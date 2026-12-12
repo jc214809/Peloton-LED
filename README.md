@@ -300,6 +300,10 @@ A gold trophy rises through falling confetti, then the milestone (`2,000` with a
 
 Each discipline's round numbers (25, 50, 100, then every 100, as on the `next_milestone` page) are celebrated too, with no setup: `200TH WALK`, `600TH RIDE`, `500TH STRENGTH`. Like `milestone_step`, only one crossed within that discipline's last 10 workouts counts, so one you passed long ago isn't celebrated. (An older `discipline_milestone_celebrate_within` setting is ignored.) When more than one celebration is due on the same day (say 2,100 workouts and a 500th strength class), they take turns, one per pass through the rotation.
 
+#### Which workouts count
+
+Peloton's overview has two sets of counts: Overall (every workout, imported ones too) and Peloton (leaving out workouts imported from apps that aren't Peloton partners, such as walks synced from a watch). Peloton's own milestone badges use the Peloton count, so a rider with imports can see the board say 211 walks while the app says "1 away from 200". `workout_counts` (the settings page's *Which workouts count*, in the Milestones card, for everyone and each rider) picks one for the `total_workouts` and `lifetime` pages, the `next_milestone` countdown and these celebrations together, so they never disagree. Switching to `"peloton"` forgets a milestone the Overall count already celebrated but the Peloton count hasn't reached, so it celebrates again when the Peloton count gets there; switching back celebrates nothing twice. The board saves both counts, so a switch shows at once, with no extra calls.
+
 ### `goals` — weekly goals
 
 ![Weekly goals](docs/screenshots/rotation/goals.png)
@@ -435,6 +439,7 @@ Settings live under `display` in `config.json`. Invalid values produce a startup
 | `milestone_step` | `100` | Also count down to (and celebrate) every Nth lifetime workout, e.g. 2,200 after 2,100; `0` turns this off |
 | `milestone_within` | `5` | A `next_milestone` page appears when your total or a discipline is this many workouts or fewer from its next milestone (at least 1) |
 | `milestone_pages` | `3` | At most this many `next_milestone` pages, closest first (at least 1) |
+| `workout_counts` | `"overall"` | Which of Peloton's two counts the lifetime totals, the milestone countdown and the celebrations all use: `"overall"` (every workout, imported ones too, like the app's Overall section) or `"peloton"` (leaves out workouts imported from apps that aren't Peloton partners, such as watch-synced walks, like the app's Peloton section and its milestone badges). See [Which workouts count](#which-workouts-count); also settable per rider under `users[]` |
 | `journey` | Columbus → Disney World, 880 mi, every workout with a distance | Lifetime miles shown as a trip: `{"from": "Columbus", "to": "Disney World", "miles": 880}`. Any places and distance; optional `"disciplines"` list narrows which workouts count (see [`journey`](#journey--lifetime-miles-as-a-trip)); also settable per rider under `users[]`. Optional `"start_date": "YYYY-MM-DD"` counts only miles from that day on (display timezone); changing it recounts the full history once on the next refresh |
 | `next_class_takeover_minutes` | `5` | The [`next_class`](#next_class--next-booked-class) page takes over the panel this many minutes before a booked class starts (whole number, `0` off, at most 10; only with `next_class` in `rotation`) |
 | `pr_max_age_days` | `null` | Skip PR celebrations for workouts older than this many days; `null` celebrates any PR not yet shown |
@@ -522,6 +527,7 @@ Top-level and per-user fields, and whether each is required:
 | `users[].password_env` | No | Only used for unattended token renewal |
 | `users[].weekly_goals` | No | Falls back to `display.weekly_goals` when omitted |
 | `users[].milestones` | No | Falls back to `display.milestones` when omitted |
+| `users[].workout_counts` | No | `"overall"` or `"peloton"`; falls back to `display.workout_counts` when omitted |
 | `users[].journey` | No | Falls back to `display.journey` when omitted |
 | `matrix` | No | LED panel/driver settings, e.g. `{"rows": 32, "gpio_mapping": "adafruit-hat"}`; one key per `--led-*` flag, see the [Installation Guide](docs/install.md#every-peloton_ledpy-command-line-flag). Defaults to a 64×64 panel |
 | `display` | No | Omit entirely to use every default in the table above |

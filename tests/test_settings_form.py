@@ -272,6 +272,8 @@ def test_duration_fallbacks_name_the_setting_the_app_uses():
         ('goal_workouts', '-2', 'weekly_goals values must be non-negative'),
         ('milestones', '100, ten', 'milestones must contain positive integers'),
         ('rider_0_milestones', '0', 'milestones must contain positive integers'),
+        ('workout_counts', 'imports', 'display.workout_counts must be overall or peloton'),
+        ('rider_1_workout_counts', 'all', 'users[1].workout_counts must be overall or peloton'),
         ('matrix_brightness', '101', 'matrix.brightness must be a whole number from 1 to 100'),
         ('matrix_slowdown_gpio', '9', 'matrix.slowdown_gpio must be a whole number from 0 to 4'),
         ('matrix_rgb_sequence', 'RGX', 'matrix.rgb_sequence must be an ordering'),
@@ -388,6 +390,50 @@ def test_each_rider_has_own_goals_or_everyones():
     assert jen['username'] == 'JenRides'
     new, _ = apply_form(new, posted(new, rider_1_username=''))
     assert 'username' not in new['users'][1]
+
+
+def test_which_workouts_count_for_everyone_and_each_rider():
+    html = page.settings_page(TWO_RIDERS)
+    card = _card(html, 'milestone-settings')
+    assert card.index('Which workouts count') < card.index('Total workouts'), 'first in the Milestones card'
+    for name in ('workout_counts', 'rider_0_workout_counts', 'rider_1_workout_counts'):
+        assert f'name="{name}"' in card, name
+    assert '<option value="" selected>Everyone&#x27;s (Overall)</option>' in card
+    # Unchanged, Overall is the default and saves no key anywhere.
+    new, problems = apply_form(TWO_RIDERS, posted(TWO_RIDERS))
+    assert problems == [] and 'workout_counts' not in new['display']
+    assert all('workout_counts' not in user for user in new['users'])
+    # Everyone Peloton, Joel back to Overall, Jen blank (everyone's).
+    new, problems = apply_form(TWO_RIDERS, posted(TWO_RIDERS, workout_counts='peloton', rider_0_workout_counts='overall'))
+    assert problems == []
+    assert new['display']['workout_counts'] == 'peloton'
+    assert new['users'][0]['workout_counts'] == 'overall' and 'workout_counts' not in new['users'][1]
+    # The page shows what was saved, and saving it unchanged keeps it.
+    card = _card(page.settings_page(new), 'milestone-settings')
+    assert '<option value="" selected>Everyone&#x27;s (Peloton)</option>' in card
+    again, problems = apply_form(new, posted(new))
+    assert problems == [] and again == new
+    # Blank takes a rider back to everyone's; everyone's Overall drops the key.
+    again, _ = apply_form(new, posted(new, workout_counts='overall', rider_0_workout_counts=''))
+    assert 'workout_counts' not in again['display'] and 'workout_counts' not in again['users'][0]
+
+
+def test_which_workouts_count_left_out_of_a_post_is_left_alone():
+    config = copy.deepcopy(TWO_RIDERS)
+    config['display']['workout_counts'] = 'peloton'
+    config['users'][1]['workout_counts'] = 'overall'
+    form = posted(config, workout_counts=None, rider_1_workout_counts=None)
+    new, problems = apply_form(config, form)
+    assert problems == []
+    assert new['display']['workout_counts'] == 'peloton' and new['users'][1]['workout_counts'] == 'overall'
+
+
+def test_a_single_rider_board_gets_just_the_one_choice():
+    config = {'display': {}}
+    card = _card(page.settings_page(config), 'milestone-settings')
+    assert 'name="workout_counts"' in card and 'rider_0_workout_counts' not in card
+    new, problems = apply_form(config, posted(config, workout_counts='peloton'))
+    assert problems == [] and new['display']['workout_counts'] == 'peloton'
 
 
 def test_a_rider_list_changed_since_the_page_loaded_saves_nothing():

@@ -283,6 +283,14 @@ pt "$API/api/user/$PELOTON_USER/overview?version=1"
       {"name": "Strength", "slug": "strength", "count": 97}
     ]
   },
+  "first_party_or_partner_3p_workout_counts": {
+    "total_workouts": 405,
+    "workouts": [
+      {"name": "Cycling", "slug": "cycling", "count": 251},
+      {"name": "Strength", "slug": "strength", "count": 97}
+    ]
+  },
+  "user_has_imported_non_partner_3p_workout": true,
   "personal_records": [
     {
       "name": "Cycling",
@@ -311,6 +319,7 @@ pt "$API/api/user/$PELOTON_USER/overview?version=1"
 ```
 
 - **Best Times** (tested 2026-11-22): `personal_records` also has a group `{"name": "Best Times", "slug": "running_metric_splits"}`, the Tread's distance records. Each record's `value` is a display string and `raw_value` is seconds: `{"name": "DISTANCE_1K", "slug": "1K", "value": "10:33", "raw_value": 633.0, "unit": "time", "unit_slug": "time", "workout_id": "...", "workout_date": "2026-11-22T20:28:41Z"}`, then `DISTANCE_1_MILE` (slug `1 Mile`). Only distances you've run appear. The rowing times are not in `overview`; see [`personal_records`](#get-apiuseruser_idpersonal_records), which the board reads instead.
+- **Two sets of counts** (tested 2026-12-10): `workout_counts` is the app's Overall section (every workout, same as `/api/me`'s); `first_party_or_partner_3p_workout_counts`, same shape, is its Peloton section: Peloton plus partner apps, leaving out imports from non-partner apps (watch-synced walks). Peloton's milestone badges use the second. `user_has_imported_non_partner_3p_workout` says whether the two can differ. Each list is in its own order (by count). The board's `workout_counts` setting picks one.
 - **Only the current record.** Nothing here (or anywhere else tried) says what a new record replaced, so keep the old one yourself if you want the gain.
 
 ### `GET /api/user/{user_id}/personal_records`

@@ -7,9 +7,9 @@ import time
 
 from .demo import demo_bookings, demo_club, demo_data
 from .feeds.challenges import parse_challenges
-from .feeds.goals import weekly_progress
+from .feeds.goals import celebrated_on_other_count, weekly_progress
 from .stats.summaries import summarize_workout
-from .stats.totals import extract_discipline_totals, parse_streaks
+from .stats.totals import COUNT_KINDS, chosen_totals, extract_discipline_totals, parse_streaks
 
 # The only profile fields the board reads; the rest of /api/me (email,
 # birthday, phone, weight, ...) is never stored.
@@ -92,8 +92,41 @@ def demo_values(config, demo_login_needed):
     )
 
 
+# Each celebrated list and its clock of first showings.
+CELEBRATION_KEYS = (
+    ('celebrated_milestones', 'milestone_shown_at'),
+    ('celebrated_discipline_milestones', 'discipline_milestone_shown_at'),
+)
+
+
+def apply_count_choice(data, config):
+    """Point `data['totals']` (what every screen and celebration reads) at the count the rider's
+    `workout_counts` setting picks from `data['count_totals']`, and forget the celebrated milestones the other
+    count reached but this one hasn't (with their clocks, else a clock's expiry would mark them celebrated
+    again), so they celebrate when this count gets there. Without `count_totals` (an older cache) nothing
+    changes. Changes `data` in place."""
+    count_totals = data.get('count_totals')
+    if not isinstance(count_totals, dict):
+        return data
+    totals = data['totals'] = chosen_totals(count_totals, config.get('workout_counts'))
+    for other in (count_totals.get(kind) for kind in COUNT_KINDS):
+        if not other or other is totals:
+            continue
+        for listed, clock in CELEBRATION_KEYS:
+            if isinstance(data.get(listed), list):
+                data[listed] = [value for value in data[listed] if not celebrated_on_other_count(value, totals, other)]
+            if isinstance(data.get(clock), dict):
+                data[clock] = {
+                    key: at
+                    for key, at in data[clock].items()
+                    if not celebrated_on_other_count(int(key) if key.isdigit() else key, totals, other)
+                }
+    return data
+
+
 def prepare_cached(cached, config):
     """Tidy a validated cache snapshot in place before it is published."""
+    apply_count_choice(cached, config)
     if isinstance(cached.get('me'), dict):
         cached['me'] = slim_profile(cached['me'])
     for summary in cached.get('summaries') or []:

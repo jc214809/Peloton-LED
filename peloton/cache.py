@@ -8,6 +8,7 @@ from .feeds.booked_classes import valid_bookings
 from .feeds.challenges import valid_challenge
 from .feeds.club import valid_club
 from .feeds.goals import parse_milestone_key
+from .stats.totals import COUNT_KINDS
 
 CACHE_VERSION = 1
 PERSISTED_KEYS = (
@@ -31,6 +32,7 @@ PERSISTED_KEYS = (
     'challenges',
     'booked_classes',
     'club',
+    'count_totals',
 )
 
 
@@ -93,6 +95,13 @@ def _valid_challenges(challenges):
     return isinstance(challenges, list) and all(valid_challenge(c) for c in challenges)
 
 
+def _valid_count_totals(count_totals):
+    return isinstance(count_totals, dict) and all(
+        kind in COUNT_KINDS and isinstance(totals, dict) and all(isinstance(label, str) and _is_int(n) for label, n in totals.items())
+        for kind, totals in count_totals.items()
+    )
+
+
 # A damaged entry is dropped on its own (the cache is kept); the comment says what the loss costs.
 _REPAIRS = (
     # A damaged records table only loses PR gains.
@@ -112,6 +121,8 @@ _REPAIRS = (
     ('booked_classes', valid_bookings),
     # Club Peloton: a damaged record falls back to the level from the profile until the next fetch.
     ('club', _unless_none(valid_club)),
+    # Both lists of counts: damage only means the cached `totals` show (whichever count) until the next refresh.
+    ('count_totals', _valid_count_totals),
 )
 
 
