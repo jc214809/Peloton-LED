@@ -347,6 +347,8 @@ def configured_profiles(config, options):
             user_display['weekly_goals'] = user['weekly_goals']
         if 'milestones' in user:
             user_display['milestones'] = user['milestones']
+        if 'workout_counts' in user:
+            user_display['workout_counts'] = user['workout_counts']
         if 'journey' in user:
             user_display['journey'] = user['journey']
         user_display['cache_path'] = str(user_cache_path(user, config_dir, token_path))

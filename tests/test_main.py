@@ -134,6 +134,7 @@ def test_configured_profiles_apply_per_rider_settings(tmp_path):
             'username': 'JC',
             'weekly_goals': {'workouts': 4},
             'milestones': [500],
+            'workout_counts': 'peloton',
             'journey': {'miles': 1000},
             'cache_path': 'caches/joel.json',
         },
@@ -145,6 +146,8 @@ def test_configured_profiles_apply_per_rider_settings(tmp_path):
     assert joel['dashboard'].config['weekly_goals'] == {'workouts': 4}
     assert joel['display'] is joel['dashboard'].config  # the rotation gets the same per-rider settings
     assert joel['dashboard'].config['milestones'] == [500]
+    assert joel['dashboard'].config['workout_counts'] == 'peloton'
+    assert 'workout_counts' not in jen['dashboard'].config  # the shared display's (its default) applies
     assert joel['dashboard'].config['journey'] == {'miles': 1000}
     assert joel['dashboard'].cache_path == tmp_path / 'caches' / 'joel.json'
     assert joel['dashboard'].token_path == tmp_path / 'cookies-joel.txt'

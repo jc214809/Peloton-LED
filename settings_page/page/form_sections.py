@@ -5,7 +5,17 @@ from zoneinfo import available_timezones
 
 from peloton.config import DEFAULTS
 from peloton.feeds.booked_classes import TAKEOVER_END_AFTER_START, TAKEOVER_MAX_MINUTES
-from settings_page.form import COLORS, STREAK_REMINDER_DEFAULT, TIMING, TIMING_LEAST, WEEKDAYS, milestones_text, riders, section
+from settings_page.form import (
+    COLORS,
+    STREAK_REMINDER_DEFAULT,
+    TIMING,
+    TIMING_LEAST,
+    WEEKDAYS,
+    WORKOUT_COUNTS,
+    milestones_text,
+    riders,
+    section,
+)
 from settings_page.page.widgets import _attr, _field, _hint, _input, _mini, _number, _options, _section, _switch, _unit
 
 # The text colours, by config value: "disney_blue" and "down" (another red) are kept for old configs.
@@ -133,7 +143,8 @@ def milestones_card(config, display):
         'Milestones',
         'The trophy when a total is reached, and the countdown to the next one.',
         (
-            '<h3>Total workouts</h3>'
+            _counts_fields(rider_list, display)
+            + '<h3>Total workouts</h3>'
             + _field(
                 'milestones',
                 'Celebrate at',
@@ -187,6 +198,34 @@ def milestones_card(config, display):
             )
         ),
         'trophy',
+    )
+
+
+def _counts_fields(rider_list, display):
+    """Which workouts count: everyone's choice, then each rider's (blank uses everyone's)."""
+    shared = display.get('workout_counts') or DEFAULTS['workout_counts']
+    shared_text = dict(WORKOUT_COUNTS).get(shared, shared).split(':')[0]
+    riders_html = ''.join(
+        _field(
+            f'rider_{i}_workout_counts',
+            rider['name'],
+            _options(
+                f'rider_{i}_workout_counts', (('', f"Everyone's ({shared_text})"), *WORKOUT_COUNTS), rider.get('workout_counts') or ''
+            ),
+        )
+        for i, rider in rider_list
+    )
+    return (
+        '<h3>Which workouts count</h3>'
+        + _field(
+            'workout_counts',
+            'Everyone' if rider_list else 'Count',
+            _options('workout_counts', WORKOUT_COUNTS, shared),
+            "Peloton's overview has two counts. Overall is every workout, imported ones too (a walk synced from a "
+            "watch). Peloton leaves out imports from apps that aren't Peloton partners, as Peloton's milestone badges "
+            'do. The lifetime totals, the milestones and their trophies all use the one picked, so they always agree.',
+        )
+        + riders_html
     )
 
 

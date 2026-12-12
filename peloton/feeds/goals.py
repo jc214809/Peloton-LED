@@ -171,6 +171,29 @@ def parse_milestone_key(key):
     return discipline, int(target)
 
 
+def _target_and_count(milestone, totals):
+    """(target, the count totals hold for it or None) for a celebrated milestone: an int for total workouts, a
+    'walking:200' key for a discipline."""
+    if isinstance(milestone, int) and not isinstance(milestone, bool):
+        total = (totals or {}).get('Total Workouts')
+        return milestone, total if isinstance(total, int) and not isinstance(total, bool) else None
+    parsed = parse_milestone_key(milestone)
+    if parsed is None:
+        return None, None
+    counts = {slug: count for slug, _, count in _discipline_counts(totals)}
+    return parsed[1], counts.get(parsed[0])
+
+
+def celebrated_on_other_count(milestone, shown, other):
+    """Whether a celebrated milestone was reached on the `other` count but not yet on the `shown` one: after
+    switching to the Peloton count, a milestone the Overall count celebrated early is forgotten and celebrates
+    again when this count gets there. Both counts must hold a figure for it, so a missing or broken overview
+    never forgets one (and never brings old milestones back)."""
+    target, count = _target_and_count(milestone, shown)
+    _, other_count = _target_and_count(milestone, other)
+    return target is not None and count is not None and other_count is not None and count < target <= other_count
+
+
 def reached_discipline_milestones(totals, within=STEP_CELEBRATION_WINDOW):
     """Keys of per-discipline targets crossed within the last `within` workouts of that
     discipline, so one reached long ago isn't celebrated when the feature first runs. Sorted;

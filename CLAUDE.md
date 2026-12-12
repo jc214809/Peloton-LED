@@ -56,7 +56,7 @@ PRs go into `develop-beta` (the old `develop` is stale, ignore it); a release is
 `peloton_led.py` is the sole entry point: load and validate the config, build the matrix (hardware or emulator) and fonts, start one `Dashboard` per rider (background refresh thread), show the logo, then loop forever through each rider's `display.rotation` (logo between riders). The display loop never touches the network: it reads the dashboard's snapshot, so a slow fetch never stalls the panel. Diagrams of the board's services, the data flow and the release flow: README's Architecture section.
 
 Things that bite across the codebase:
-- **Per-rider display config.** `configured_profiles` gives each rider their own `display` (shared section with the rider's `weekly_goals`, `milestones`, `journey` over it); pass that one, never the shared one, to a rider's `run_display_loop`.
+- **Per-rider display config.** `configured_profiles` gives each rider their own `display` (shared section with the rider's `weekly_goals`, `milestones`, `workout_counts`, `journey` over it); pass that one, never the shared one, to a rider's `run_display_loop`.
 - **Root until the matrix exists.** `peloton-led.service` starts as root for `/dev/mem` and drops to `peloton-led` right after `RGBMatrix(...)`; anything moved ahead of that call in `main()` runs as root.
 - **Screen times are never 0.** Hiding a screen is leaving it out of `rotation`; `peloton/screen_times.py` is import-free because the settings service uses it too.
 - **The cache holds anything.** Screens validate what they read from the snapshot (`insight_views`, `cache.py`), since an old or hand-edited cache can carry anything.
@@ -70,7 +70,7 @@ Read the note before changing its area; update it in the same PR.
 | Area | Note |
 |---|---|
 | Display loop, rotation, screen times, milestones and countdown, PR celebration, workout-page stats, challenges page, next booked class, Club Peloton page, Lanebreak frames | `docs/dev/ROTATION.md` |
-| Peloton API, `Dashboard`, workout log, journey, activity figures, name-page facts engine, challenges fetch, bookings fetch, Club Peloton fetch, Lanebreak fetch, personal records and Best Times | `docs/dev/DATA.md` (built facts and ideas: `docs/NAME-PAGE-FACTS.md`; log design: `docs/WORKOUT-LOG-PLAN.md`) |
+| Peloton API, `Dashboard`, workout log, Overall/Peloton workout counts, journey, activity figures, name-page facts engine, challenges fetch, bookings fetch, Club Peloton fetch, Lanebreak fetch, personal records and Best Times | `docs/dev/DATA.md` (built facts and ideas: `docs/NAME-PAGE-FACTS.md`; log design: `docs/WORKOUT-LOG-PLAN.md`) |
 | Workout compare and the board's insights | `docs/dev/WORKOUT-INSIGHTS.md` |
 | Settings page, PIN, Power menu, Wi-Fi setup | `docs/dev/SETTINGS-PAGE.md` |
 | Installer, systemd units, token renewal, Pushover, root/PWM/audio on the Pi | `docs/dev/BOARD-INSTALL.md` (troubleshooting for people: `docs/install.md`) |

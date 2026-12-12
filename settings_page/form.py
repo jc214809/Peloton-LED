@@ -158,6 +158,10 @@ def number_text(value):
     return str(value)
 
 
+# The Milestones card's Which workouts count choices, by `workout_counts` value (peloton/stats/totals.py COUNT_KINDS).
+WORKOUT_COUNTS = (('overall', 'Overall: every workout'), ('peloton', 'Peloton: no imported workouts'))
+
+
 def milestones_text(values):
     return ', '.join(str(v) for v in values) if isinstance(values, list) else ''
 
@@ -292,6 +296,18 @@ def _apply_riders(form, new, display, problems):
         _set_or_drop(form, user, 'milestones', f'rider_{index}_milestones', _milestones)
 
 
+def _apply_workout_counts(form, new, display, problems):
+    """Milestones card's Which workouts count: everyone's (Overall, the default, saves no key) and each rider's
+    (blank uses everyone's). A form without the fields leaves them alone."""
+    if 'workout_counts' in form:
+        _set_or_drop(form, display, 'workout_counts', 'workout_counts', str)
+        if display.get('workout_counts') == DEFAULTS['workout_counts']:
+            display.pop('workout_counts')
+    for index, user in riders(new):
+        if f'rider_{index}_workout_counts' in form and _one(form, f'rider_{index}_name') == user['name']:
+            _set_or_drop(form, user, 'workout_counts', f'rider_{index}_workout_counts', str)
+
+
 def _apply_matrix_field(form, matrix, key):
     """One matrix setting from its posted field, when posted: blank is the app's default."""
     field = f'matrix_{key}'
@@ -322,7 +338,15 @@ def _apply_panel(form, new, display, problems):
 
 
 # The form's sections in the order they apply (each reads the config the ones before it left).
-FORM_SECTIONS = (_apply_display_basics, _apply_rotation, _apply_schedules, _apply_goals_and_milestones, _apply_riders, _apply_panel)
+FORM_SECTIONS = (
+    _apply_display_basics,
+    _apply_rotation,
+    _apply_schedules,
+    _apply_goals_and_milestones,
+    _apply_riders,
+    _apply_workout_counts,
+    _apply_panel,
+)
 
 
 def _is_number(value):

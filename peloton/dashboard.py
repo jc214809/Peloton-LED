@@ -27,12 +27,12 @@ from .dashboard_fetch import CHALLENGES_REFRESH_SECONDS, CLUB_REFRESH_SECONDS, F
 from .dashboard_history import HistoryMixin
 from .dashboard_insight import InsightMixin
 from .dashboard_lanebreak import LanebreakMixin
-from .dashboard_state import demo_values, initial_data, prepare_cached, slim_profile
+from .dashboard_state import apply_count_choice, demo_values, initial_data, prepare_cached, slim_profile
 from .schedule import scheduled_refresh_interval
 from .selection import is_brief, last_active_day
 from .stats.records import best_times_for, merge_personal_records, parse_personal_records, previous_best_kj
 from .stats.summaries import summarize_workout
-from .stats.totals import extract_discipline_totals, parse_streaks
+from .stats.totals import extract_count_totals, parse_streaks
 from .timestamps import workout_timestamp
 from .workouts.workout_log import WorkoutLog, default_log_path
 
@@ -200,6 +200,13 @@ class Dashboard(FetchMixin, InsightMixin, HistoryMixin, CelebrationMixin, Lanebr
         with self._lock:
             self._data.update(values)
 
+    def _publish_totals(self, count_totals):
+        """Publish both lists of counts and show the one the rider's `workout_counts` picks (under the lock, so
+        an acknowledgement can't slip between choosing the count and forgetting what it hasn't reached)."""
+        with self._lock:
+            self._data['count_totals'] = count_totals
+            apply_count_choice(self._data, self.config)
+
     def _persist_snapshot(self):
         if self.demo:
             return
@@ -295,11 +302,11 @@ class Dashboard(FetchMixin, InsightMixin, HistoryMixin, CelebrationMixin, Lanebr
             generation = self._data['generation'] + 1
         refreshed_at = time.time()
         self._failures = 0
+        self._publish_totals(extract_count_totals(overview))
         delay = self._finish_attempt(
             started,
             interval,
             me=me,
-            totals=extract_discipline_totals(overview),
             summaries=summaries,
             streaks=parse_streaks(overview),
             personal_records=personal_records,

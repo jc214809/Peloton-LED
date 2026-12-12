@@ -65,6 +65,7 @@
       "minutes": 90,
       "workouts": 4
     },
+    "workout_counts": "overall",
     "workout_insights": true
   },
   "matrix": {

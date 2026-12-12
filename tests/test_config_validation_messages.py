@@ -136,6 +136,10 @@ USERS = [
         'user-goals-negative',
     ),
     case({'users': [{'name': 'A', 'milestones': 5}]}, 'users[0].milestones must contain positive integers', 'user-milestones-not-a-list'),
+    case({'users': [{'name': 'A', 'workout_counts': 'all'}]}, 'users[0].workout_counts must be overall or peloton', 'user-workout-counts'),
+    case(
+        {'users': [{'name': 'A', 'workout_counts': None}]}, 'users[0].workout_counts must be overall or peloton', 'user-workout-counts-null'
+    ),
     case({'users': [{'name': 'A', 'journey': 5}]}, 'users[0].journey needs from, to and miles', 'user-journey-not-a-dict'),
     # Faults in one rider are reported in check order, riders in list order.
     case(
@@ -211,6 +215,8 @@ MILESTONES = [
     case(display(milestones=[-5]), 'display.milestones must contain positive integers', 'milestones-negative'),
     case(display(milestones=[100.0]), 'display.milestones must contain positive integers', 'milestones-float'),
     case(display(milestones=['5']), 'display.milestones must contain positive integers', 'milestones-text-item'),
+    case(display(workout_counts='Peloton'), 'display.workout_counts must be overall or peloton', 'workout-counts-capitalised'),
+    case(display(workout_counts=None), 'display.workout_counts must be overall or peloton', 'workout-counts-null'),
 ]
 
 JOURNEY = [

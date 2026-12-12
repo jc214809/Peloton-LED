@@ -81,6 +81,30 @@ def extract_discipline_totals(overview):
     return totals
 
 
+# Peloton's overview has two lists of counts, the app's "Overall" and "Peloton" sections: `workout_counts`
+# (every workout, imports from non-partner apps such as watch-synced walks too) and this one (Peloton classes
+# plus partner apps; what Peloton's milestone badges count). Same shape: {'total_workouts', 'workouts': [...]}.
+PELOTON_COUNTS_KEY = 'first_party_or_partner_3p_workout_counts'
+# The per-rider `workout_counts` setting's values; the first is the default.
+COUNT_KINDS = ('overall', 'peloton')
+
+
+def extract_count_totals(overview):
+    """Both lists of counts as {'overall': totals, 'peloton': totals}, each like extract_discipline_totals."""
+    peloton, seen = {}, set()
+    _visit(peloton, seen, (overview or {}).get(PELOTON_COUNTS_KEY))
+    return {'overall': extract_discipline_totals(overview or {}), 'peloton': peloton}
+
+
+def chosen_totals(count_totals, kind):
+    """The totals the board shows for the `workout_counts` setting: Overall unless `kind` is 'peloton' and that
+    list has counts (an overview without it, or an old cache, falls back to Overall rather than showing none)."""
+    count_totals = count_totals if isinstance(count_totals, dict) else {}
+    if kind == 'peloton' and count_totals.get('peloton'):
+        return count_totals['peloton']
+    return count_totals.get('overall') or {}
+
+
 def lifetime_overview_pages(totals, page_size=4):
     """Paginate independent discipline counts without combining activities."""
     items = [
