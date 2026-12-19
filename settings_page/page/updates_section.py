@@ -20,6 +20,11 @@ def _sentence(text):
     return escape(text + ('' if text.endswith('.') else '.'))
 
 
+def _inline(text):
+    """text escaped, with each `backticked` run shown as code (as release notes write file and key names)."""
+    return re.sub(r'`([^`]+)`', r'<code>\1</code>', escape(str(text)))
+
+
 def _short(sha):
     return escape(str(sha)[:7]) if sha else '?'
 
@@ -73,9 +78,9 @@ def _changes(view, found):
     items = ''
     for number, title, notes in shown[:CHANGES_SHOWN]:
         tag = _pr_link(number) if number else '<span class="mono">•</span>'
-        notes = ''.join(f'<li>{escape(str(note))}</li>' for note in notes or ())
+        notes = ''.join(f'<li>{_inline(note)}</li>' for note in notes or ())
         notes = f'<ul class="notes">{notes}</ul>' if notes else ''
-        items += f'<li>{tag}<span>{escape(str(title))}{notes}</span></li>'
+        items += f'<li>{tag}<span>{_inline(title)}{notes}</span></li>'
     more = len(shown) - CHANGES_SHOWN
     if more > 0:
         items += f'<li><span class="mono"></span><span class="hint">and {more} more</span></li>'

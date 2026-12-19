@@ -17,7 +17,7 @@ const status = document.getElementById('save-status');
 const changed = () => {
   form.dataset.dirty = '1';
   status.classList.add('dirty');
-  status.querySelector('span:last-child').textContent = 'Unsaved changes';
+  if (!document.getElementById('save').disabled) status.querySelector('span:last-child').textContent = 'Unsaved changes';
 };
 form.addEventListener('input', changed);
 form.addEventListener('submit', () => {

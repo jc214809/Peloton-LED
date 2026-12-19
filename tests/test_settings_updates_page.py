@@ -3,6 +3,7 @@
 import re
 
 from settings_page.page import check_result, settings_page
+from settings_page.page.style import STYLE
 
 UPDATES = {
     'version': '2.1.0',
@@ -162,6 +163,25 @@ def test_while_one_runs_the_card_follows_it_with_the_buttons_off():
     assert 'id="update-check"' not in html, 'no check while it runs'
 
 
+def test_while_one_runs_the_save_bar_is_off_and_says_why():
+    """A save mid-install restarts the display under the update, and a rollback would put config.json back over it."""
+    save = r'<button type="submit" class="primary" id="save"( disabled)?>'
+    html = _updates(running=True, phase='switched', status='Installing the new version', step=2)
+    assert re.search(save, html).group(1) == ' disabled'
+    assert '<div class="savebar locked">' in html and "An update is installing: save once it's done" in html
+    assert 'Everything here is saved to config.json' not in html
+    assert "if (!document.getElementById('save').disabled)" in html, 'typing keeps the reason, not "Unsaved changes"'
+    for html in (_updates(), settings_page({})):
+        assert re.search(save, html).group(1) is None
+        assert '<div class="savebar">' in html and 'Everything here is saved to config.json' in html
+
+
+def test_the_save_buttons_label_stays_on_one_line_on_a_phone():
+    """On a phone-width screen the bar's status took the room and "Save and restart" wrapped beside its tick."""
+    assert '.savebar-in button { flex: none; white-space: nowrap; }' in STYLE
+    assert re.search(r'\.status \{[^}]*min-width: 0;', STYLE), 'the status gives way instead'
+
+
 def test_starting_says_how_it_went():
     assert "Couldn't start it" in _updates(started='failed')
     assert 'already running' in _updates(started='busy')
@@ -275,6 +295,14 @@ def test_each_pull_request_shows_its_notes_under_its_title_and_the_behind_the_sc
     assert '#203</a><span>Updates card polish</span></li>' in html, 'from before release notes: the title alone'
     assert re.search(r"Behind the scenes, nothing you'd notice: <a [^>]*>#205</a>, <a [^>]*>#204</a></span>", html)
     assert 'Faster CI' not in html
+    html = _updates(
+        check={**found, 'changes': [[207, 'Set `display.rotation`', ['Saved to `config.json`, not `<x>`.', 'A lone ` stays.']]]},
+        channel='beta',
+    )
+    assert (
+        '#207</a><span>Set <code>display.rotation</code><ul class="notes"><li>Saved to <code>config.json</code>, not '
+        '<code>&lt;x&gt;</code>.</li><li>A lone ` stays.</li></ul></span></li>'
+    ) in html, 'backticks as code, still escaped'
     html = _updates(check={**found, 'changes': [[None, 'Fix a typo', None]]}, channel='beta')
     assert '<span>Fix a typo</span>' in html and 'Behind the scenes' not in html
 

@@ -181,7 +181,10 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
   background: color-mix(in srgb, var(--surface) 90%, transparent); backdrop-filter: saturate(1.4) blur(10px); }
 .savebar-in { max-width: 1080px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center;
   justify-content: space-between; gap: 16px; }
-.status { display: flex; align-items: center; gap: 8px; color: var(--text-3); font-size: 13.5px; }
+.savebar-in button { flex: none; white-space: nowrap; }  /* the label stays on one line beside its tick */
+.savebar.locked button:disabled { cursor: not-allowed; }
+.savebar.locked .dot { background: #f79009; }
+.status { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text-3); font-size: 13.5px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); flex: none; }
 .status.dirty { color: var(--text); font-weight: 550; }
 .status.dirty .dot { background: #f79009; }
