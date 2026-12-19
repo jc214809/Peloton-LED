@@ -230,9 +230,13 @@ def _centre_at(matrix, font, cx, y, color, text):
     _text(matrix, font, cx - (get_text_width(font, text) - 1) // 2, y, color, text)
 
 
+# Words a cut title never ends on: 'NOV RUNNING AND' reads as a mistake.
+_DANGLING = {'AND', '&', 'OF', 'THE', 'TO', 'FOR', 'WITH', 'IN', 'ON', 'A', 'AN', '+', '-'}
+
+
 def fitted_title(title, fonts, width):
     """(font, text) for the title: the first font it fits, else the last one with words dropped from the end
-    (never a leading month, `NOV`), else cut to fit."""
+    (never a leading month, `NOV`, nor ending on a word like `AND`), else cut to fit."""
     for font in fonts:
         if get_text_width(font, title) <= width:
             return font, title
@@ -240,6 +244,8 @@ def fitted_title(title, fonts, width):
     keep = 2 if words[0] in MONTH_ABBREVIATIONS.values() else 1  # the month stays, and the word after it
     while len(words) > keep:
         words.pop()
+        if words[-1] in _DANGLING:
+            continue
         if get_text_width(font, ' '.join(words)) <= width:
             return font, ' '.join(words)
     text = title
