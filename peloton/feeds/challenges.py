@@ -31,12 +31,16 @@ MONTH_ABBREVIATIONS = {name.upper(): name[:3].upper() for name in _MONTH_NAMES}
 _NUMBER = re.compile(r'^\d{1,3}(,\d{3})*(\.\d+)?$|^\d+(\.\d+)?$')
 # Longest text kept from a response; anything longer is cut, never trusted to fit.
 MAX_TEXT = 40
+# Two disciplines named in full never fit the panel ('NOV RUNNING AND WALKING' is 92 px in the smallest
+# font, and dropping words left 'NOV RUNNING AND'): written as the pair, in Peloton's order.
+_PAIRS = re.compile(r'\b(running|walking)\s+(?:and|&)\s+(running|walking)\b', flags=re.I)
+_PAIR_WORDS = {'RUNNING': 'RUN', 'WALKING': 'WALK'}
 
 
 def short_title(title):
     """The page's title: 'The Annual 2026' -> 'ANNUAL 2026', 'The Countdown to Turkey Burn Challenge' ->
     'TURKEY BURN'. A monthly challenge keeps its month, abbreviated and first, and drops the year:
-    'November 2026 Rep Goal Challenge' -> 'NOV REP GOAL'."""
+    'November 2026 Rep Goal Challenge' -> 'NOV REP GOAL'. 'Running and Walking' is 'RUN/WALK'."""
     text = ' '.join(str(title or '').split())
     text = re.sub(r'^the\s+', '', text, flags=re.I)
     text = re.sub(r'^countdown\s+to\s+', '', text, flags=re.I)
@@ -44,6 +48,7 @@ def short_title(title):
     if month:  # '<Month> <Year>' wherever it sits: out of the text, in front as the abbreviation
         text = text[: month.start()] + text[month.end() :]
     text = re.sub(r'\s+challenge$', '', text.strip(), flags=re.I)
+    text = _PAIRS.sub(lambda m: f'{_PAIR_WORDS[m.group(1).upper()]}/{_PAIR_WORDS[m.group(2).upper()]}', text)
     if month:
         text = f'{MONTH_ABBREVIATIONS[month.group(1).upper()]} {text}'.strip()
     return text.upper()[:MAX_TEXT].strip()

@@ -137,6 +137,9 @@ def test_every_month_is_kept_abbreviated_and_the_year_dropped(month, short):
         ('May 2027 Strength Challenge', 'MAY STRENGTH'),
         ('May the Fourth Challenge', 'MAY THE FOURTH'),
         ('Challenge Accepted', 'CHALLENGE ACCEPTED'),
+        ('November 2026 Running and Walking Challenge', 'NOV RUN/WALK'),
+        ('December 2026 Running & Walking Goal Challenge', 'DEC RUN/WALK GOAL'),
+        ('December 2026 walking and running Challenge', 'DEC WALK/RUN'),
         (None, ''),
     ],
 )
@@ -479,6 +482,8 @@ def test_32_rows_fit_the_largest_values(raw):
         'September 2026 Strength Rep Goal Challenge',
         'September 2026 Supercalifragilisticexpialidocious Challenge',
         'November 2026 Rep Goal Challenge',
+        'November 2026 Running and Walking Challenge',
+        'December 2026 Running and Walking Goal Challenge',
     ],
 )
 def test_a_long_title_keeps_its_month_and_fits(title, height):
@@ -497,6 +502,9 @@ def test_too_long_a_title_drops_words_from_the_end_not_the_month():
     assert fitted_title('SEP STRENGTH REP GOAL', [stats], 64) == (stats, 'SEP STRENGTH REP')
     assert fitted_title('SEP SUPERCALIFRAGILISTIC GOAL', [stats], 64)[1].startswith('SEP ')
     assert fitted_title('TURKEY BURN CLASSES EXTRA LONG', [stats], 64) == (stats, 'TURKEY BURN')
+    # Never a cut ending on a joining word: 'NOV RUNNING AND' (what the board showed, 2026-12-19).
+    assert fitted_title('NOV RUNNING AND WALKING', [stats], 64) == (stats, 'NOV RUNNING')
+    assert fitted_title('DEC RUN/WALK GOAL', [stats], 64) == (stats, 'DEC RUN/WALK')
 
 
 def test_the_32_row_bottom_line_puts_the_tier_left_when_both_fit():
