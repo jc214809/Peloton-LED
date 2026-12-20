@@ -64,6 +64,22 @@ def _table_of_contents(updates, logins):
     )
 
 
+def _savebar(updating):
+    """The Save and restart bar; off while an update runs (a save restarts the display mid-install, and a
+    rollback puts back config.json as it was before the update). The server refuses /save then too."""
+    if updating:
+        status = "<span>An update is installing: save once it's done</span>"
+        button = f'<button type="submit" class="primary" id="save" disabled>{icon("check")}<span>Save and restart</span></button>'
+    else:
+        status = '<span>Everything here is saved to config.json</span>'
+        button = f'<button type="submit" class="primary" id="save">{icon("check")}<span>Save and restart</span></button>'
+    locked = ' locked' if updating else ''
+    return (
+        f'<div class="savebar{locked}"><div class="savebar-in"><div class="status" id="save-status"><span class="dot"></span>'
+        f'{status}</div>{button}</div></div>'
+    )
+
+
 def settings_page(  # noqa: PLR0913
     config,
     hotspot=None,
@@ -119,9 +135,7 @@ def settings_page(  # noqa: PLR0913
         f'{insights_card(merged, history, _zone(display))}{timing_card(display, merged)}'
         f'{goals_card(config, display)}{milestones_card(config, display)}{schedules_card(display)}'
         f'{panel_card(matrix)}{advanced_card(config, display, matrix)}</div>'
-        + '<div class="savebar"><div class="savebar-in"><div class="status" id="save-status"><span class="dot"></span>'
-        '<span>Everything here is saved to config.json</span></div>'
-        f'<button type="submit" class="primary" id="save">{icon("check")}<span>Save and restart</span></button>'
-        '</div></div></form></main></div>'
+        + _savebar(bool(updates and updates.get('running')))
+        + '</form></main></div>'
     )
     return document('Board settings', body, SCRIPT)
