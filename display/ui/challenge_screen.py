@@ -2,7 +2,7 @@
 
 64 rows ("C1", Joel's pick on 2026-11-14): the title in gold, a smooth ring from the current tier to the next
 one in the next tier's colour, the number and unit inside it, and `497 TO 6K` along the bottom.
-32 rows ("A"): the title, the number, a bar from tier to tier, then the current tier and `497 TO 6K`.
+32 rows ("A"): the title, the number, a bar from tier to tier, then `497 TO 6K` centred.
 At its top tier (Activity at Gold) the ring or bar is full in that tier's colour, `GOLD EARNED` runs along the
 bottom in it, the intro's flash lights the whole ring, not just its end, and from then on small stars in that
 colour twinkle in turn round the ring (64 rows) or beside the number (32 rows) for as long as the page is up.
@@ -21,7 +21,7 @@ from functools import lru_cache
 
 from display.display import get_text_width, loaded_fonts
 from driver import graphics
-from peloton.feeds.challenges import MONTH_ABBREVIATIONS, UNEARNED, complete, tier_progress, valid_challenge
+from peloton.feeds.challenges import MONTH_ABBREVIATIONS, complete, tier_progress, valid_challenge
 
 from .journey_screen import ease_out
 from .screen import Screen
@@ -73,11 +73,6 @@ def earned_line(challenge, font, width):
     """`GOLD EARNED` at the top tier; just `GOLD` when that is too wide."""
     line = f'{challenge["tier"]["title"]} EARNED'
     return line if get_text_width(font, line) <= width else challenge['tier']['title']
-
-
-def tier_label(tier):
-    """The current tier as the 64x32 page writes it: 0 before the first one."""
-    return '0' if tier['title'] == UNEARNED else tier['title']
 
 
 @lru_cache(maxsize=1)
@@ -356,11 +351,5 @@ class ChallengeScreen(Screen):
             _centre(matrix, small, 31, bar, earned_line(state, small, 60))
             _twinkle(matrix, stars_beside(final, large), self.elapsed, bar, 2)
             return True
-        line = remaining_line(state, small, 60)
-        tier = tier_label(state['tier'])
-        if get_text_width(small, tier) + get_text_width(small, line) + 4 <= 60:
-            _text(matrix, small, 2, 31, tier_color(state['tier']['title']), tier)
-            _text(matrix, small, 61 - get_text_width(small, line) + 1, 31, WHITE, line)
-        else:
-            _centre(matrix, small, 31, WHITE, line)
+        _centre(matrix, small, 31, WHITE, remaining_line(state, small, 60))
         return True

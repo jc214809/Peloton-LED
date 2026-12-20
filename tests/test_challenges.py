@@ -35,6 +35,7 @@ from peloton.cache import load_snapshot, save_snapshot
 from peloton.config import DEFAULTS
 from peloton.feeds.challenges import (
     UNEARNED,
+    complete,
     format_number,
     parse_challenges,
     short_title,
@@ -507,12 +508,19 @@ def test_too_long_a_title_drops_words_from_the_end_not_the_month():
     assert fitted_title('DEC RUN/WALK GOAL', [stats], 64) == (stats, 'DEC RUN/WALK')
 
 
-def test_the_32_row_bottom_line_puts_the_tier_left_when_both_fit():
+@pytest.mark.parametrize('challenge', [raw for raw in LARGEST if not complete(slim_challenge(raw))])
+def test_the_32_row_bottom_line_is_centred_alone_with_no_tier_label(challenge):
     initialize_fonts(32)
-    annual = draw(slim_challenge(entry()), 32)
-    assert lit(annual, GOLD, range(25, 32)), '5K in gold on the left'
+    bottom = draw(slim_challenge(challenge), 32)
+    xs = {x for x, _ in lit(bottom, rows=range(25, 32))}
+    assert xs == {x for x, _ in lit(bottom, (255, 255, 255), range(25, 32))}, 'no tier label, only the white line'
+    left, right = min(xs), 63 - max(xs)
+    assert abs(left - right) <= 1, f'centred: {left} px left of it, {right} right'
+
+
+def test_the_32_row_bar_fills_between_the_tiers():
+    initialize_fonts(32)
     rep = draw(slim_challenge(LARGEST[1]), 32)
-    assert not lit(rep, TIER_COLORS['BRONZE'], range(25, 32)), '1,360 TO SILVER alone, centred'
     assert len(lit(rep, TIER_COLORS['SILVER'], range(21, 24))) == 5 * 3, '140 of the 1,500 to 3,000: 5 of 58 columns'
 
 
