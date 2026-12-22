@@ -59,12 +59,12 @@ def incomplete_workouts(rows, now):
     return sorted((w for w in found if w['missing']), key=lambda w: w['start'], reverse=True)
 
 
-def rows_paths(config, config_dir, default_token):
-    """[(name, row store path)] for each rider, as the display names them (peloton_led.configured_profiles)."""
+def cache_paths(config, config_dir, default_token):
+    """[(name, dashboard cache path)] for each rider, as the display names them (peloton_led.configured_profiles)."""
     users = config.get('users')
     users = [u for u in users if isinstance(u, dict) and isinstance(u.get('name'), str)] if isinstance(users, list) else []
     if users:
-        return [(user['name'], default_rows_path(user_cache_path(user, config_dir))) for user in users]
+        return [(user['name'], user_cache_path(user, config_dir)) for user in users]
     display = config.get('display') if isinstance(config.get('display'), dict) else {}
     name = display.get('username') if isinstance(display.get('username'), str) and display['username'] else 'This board'
     configured = display.get('cache_path')
@@ -73,7 +73,12 @@ def rows_paths(config, config_dir, default_token):
         cache = cache if cache.is_absolute() else Path(config_dir) / cache
     else:
         cache = Path(default_token).with_name('dashboard-cache.json')
-    return [(name, default_rows_path(cache))]
+    return [(name, cache)]
+
+
+def rows_paths(config, config_dir, default_token):
+    """[(name, row store path)] for each rider: beside their dashboard cache."""
+    return [(name, default_rows_path(cache)) for name, cache in cache_paths(config, config_dir, default_token)]
 
 
 def _count(path, now):

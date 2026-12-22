@@ -206,6 +206,13 @@ def _pr_times(state, duration, detail_interval, height):
     return [0.3] + [INTRO_SECONDS + 0.5 + i * turn_seconds(detail_interval) for i in range(turns)]
 
 
+def _shoutout_times(state, duration, detail_interval, height):
+    from display.ui.shoutout_screen import CARD_SECONDS, QUOTE_PAGE_SECONDS, quote_layout
+
+    pages = len(quote_layout(state, height)[1])
+    return [CARD_SECONDS - 0.5] + [CARD_SECONDS + 1 + i * QUOTE_PAGE_SECONDS for i in range(pages)]
+
+
 def _celebration_times(state, duration, detail_interval, height):
     from display.ui.celebration_screen import INTRO_SECONDS
 
@@ -229,6 +236,7 @@ FRAME_TIMES = {
     'challenge': _challenge_times,
     'username': _username_times,
     'pr': _pr_times,
+    'shoutout': _shoutout_times,
     'celebration': _celebration_times,
     'streak': _streak_times,
     'streak_risk': _streak_times,
@@ -256,6 +264,7 @@ def _build_screens(display, detail_interval):
     from display.ui.logo_mask_screen import LogoMaskScreen
     from display.ui.next_class_screen import NextClassScreen
     from display.ui.pr_celebration import PrCelebrationScreen
+    from display.ui.shoutout_screen import ShoutoutScreen
     from display.ui.status_screen import StatusScreen
     from display.ui.streak_risk_screen import StreakRiskScreen
     from display.ui.streak_screen import StreakScreen
@@ -268,6 +277,7 @@ def _build_screens(display, detail_interval):
         'lifetime': LifetimeOverviewScreen(),
         'last_workout': LastWorkoutScreen(detail_interval=detail_interval),
         'pr': PrCelebrationScreen(detail_interval=detail_interval),
+        'shoutout': ShoutoutScreen(),
         'status': StatusScreen(),
         'goal': GoalScreen(),
         'logo': LogoMaskScreen(),

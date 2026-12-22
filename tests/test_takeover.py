@@ -466,3 +466,11 @@ def test_the_takeover_setting_defaults_to_five_and_takes_zero_to_ten():
 def test_the_takeover_setting_rejects_bad_values(bad):
     with pytest.raises(ValueError, match='next_class_takeover_minutes'):
         checked(next_class_takeover_minutes=bad)
+
+
+def test_a_shoutout_card_finishes_before_a_takeover_starts(clock):
+    joel = rider('Joel', [booking('j', NOW + 5 * MINUTE + 5)])
+    joel['dashboard'].acknowledge_shoutout = Mock()
+    manager = loop_over(clock, joel, pages=[('shoutout', {'workout_id': 's'}, 30), ('goal', {}, 5)])
+    assert [n for _, n, _ in manager.shown][:2] == ['shoutout', 'next_class'] and manager.shown[1][0] >= 30
+    joel['dashboard'].acknowledge_shoutout.assert_called_once_with('s')

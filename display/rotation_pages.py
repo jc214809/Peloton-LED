@@ -12,11 +12,13 @@ from typing import Any, NamedTuple
 from display.ui.celebration_screen import discipline_noun, milestone_noun
 from display.ui.last_workout.rotation import LAST_WORKOUT_DETAIL_INTERVAL_SECONDS, rotating_details, stats_phase_seconds
 from display.ui.pr_celebration import pr_page_seconds
+from display.ui.shoutout_screen import shoutout_page_seconds
 from display.ui.streak_screen import streak_views
 from peloton.feeds.booked_classes import next_booking
 from peloton.feeds.challenges import shown_challenges
 from peloton.feeds.club import club_page
 from peloton.feeds.goals import MAX_UPCOMING, UPCOMING_WITHIN, parse_milestone_key, upcoming_milestones, week_day, week_start
+from peloton.feeds.shoutouts import due_shoutouts
 from peloton.screen_times import page_seconds
 from peloton.selection import normalize_discipline
 from peloton.stats.journey import journey_progress
@@ -62,14 +64,20 @@ class RotationInputs(NamedTuple):
 
 
 def _latest_workout_pages(inputs):
-    """Latest workouts: a page per workout of the latest day, each followed by its PR celebration when due;
-    the loading / no-workouts status page when there are none."""
+    """Latest workouts: a page per workout of the latest day, each followed by its PR celebration and its shoutout
+    card when due; the loading / no-workouts status page when there are none. A shoutout whose workout isn't on
+    the board any more (a newer day's workouts) leads the pages instead."""
     snapshot, display = inputs.snapshot, inputs.display
-    pages = []
+    shoutouts = {
+        s['workout_id']: ('shoutout', s, shoutout_page_seconds(s, inputs.matrix_height))
+        for s in due_shoutouts(snapshot, display, time.time())
+    }
+    shown = {summary.get('workout_id') for summary in snapshot['summaries']}
+    pages = [page for identity, page in shoutouts.items() if identity not in shown]
     detail_interval = display.get('last_workout_detail_interval', LAST_WORKOUT_DETAIL_INTERVAL_SECONDS)
     if not snapshot['summaries']:
         status = snapshot['status'] if snapshot['status'] != 'ready' else 'empty'
-        return [('status', status, STATUS_SECONDS)]
+        return pages + [('status', status, STATUS_SECONDS)]
     for summary in snapshot['summaries']:
         # The screen intros, then cycles one stat at a time; size the page to exactly
         # one pass so every stat shows once: no cut-offs and no wrap-around repeats.
@@ -78,6 +86,8 @@ def _latest_workout_pages(inputs):
         if inputs.dashboard.should_celebrate_pr(summary):
             # The trophy's entrance, then a turn per record broken: one interval plus a little more each.
             pages.append(('pr', summary, pr_page_seconds(summary, detail_interval)))
+        if summary.get('workout_id') in shoutouts:
+            pages.append(shoutouts[summary['workout_id']])
     return pages
 
 

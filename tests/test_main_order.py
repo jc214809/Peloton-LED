@@ -83,6 +83,7 @@ def test_startup_order_drops_privileges_right_after_the_matrix_is_built(monkeypa
         'last_workout',
         'pr',
         'celebration',
+        'shoutout',
         'status',
         'goal',
         'streak',

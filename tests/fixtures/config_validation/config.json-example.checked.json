@@ -26,6 +26,7 @@
     "per_workout_duration": 4,
     "performance_cache_size": 32,
     "pr_max_age_days": null,
+    "shoutout_hours": 48,
     "recent_fetch_size": 20,
     "refresh_interval": 300,
     "refresh_schedule": null,

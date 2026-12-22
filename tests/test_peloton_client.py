@@ -214,3 +214,56 @@ def test_pages_are_fetched_lazily():
     for _ in client.iter_workout_pages('u', page_size=1):
         break
     assert session.get.call_count == 1
+
+
+# Class captions (shoutouts, ROADMAP 38)
+
+
+def test_a_class_stream_is_opened_with_the_web_players_call_and_never_marks_the_token():
+    session = Mock()
+    session.post.return_value = _response(200, {'url': 'https://cdn.example/m.m3u8', 'stream_history_id': 'h1'})
+    client = PelotonClient(session)
+    assert client.open_class_stream('r' * 32) == (200, {'url': 'https://cdn.example/m.m3u8', 'stream_history_id': 'h1'})
+    url = session.post.call_args.args[0]
+    assert url == f'https://api.onepeloton.com/api/ride/{"r" * 32}/stream' and '/api/v2/workout' not in url
+    assert session.post.call_args.kwargs['params'] == {'content_type': 'video'} and session.post.call_args.kwargs['json'] == {}
+    session.post.return_value = _response(401, {'errorCode': 3032})
+    assert client.open_class_stream('r' * 32) == (401, {'errorCode': 3032}) and client.login_required is False
+
+
+@pytest.mark.parametrize('body', [b'not json', b'[1, 2]'])
+def test_a_stream_answer_that_isnt_an_object_has_no_body(body):
+    session = Mock()
+    session.post.return_value = _response(500, body)
+    assert PelotonClient(session).open_class_stream('r') == (500, None)
+
+
+def test_a_stream_is_closed_by_its_history_id():
+    session = Mock()
+    session.delete.return_value = _response(204)
+    assert PelotonClient(session).close_class_stream('h1') == 204
+    assert session.delete.call_args.args[0] == 'https://api.onepeloton.com/api/stream_history/h1'
+
+
+def test_signed_files_are_fetched_without_the_peloton_token(monkeypatch):
+    calls = []
+
+    def get(url, **kwargs):
+        calls.append((url, kwargs))
+        return _response(200, b'WEBVTT\n\nhello')
+
+    monkeypatch.setattr(requests, 'get', get)
+    assert PelotonClient.get_signed_text('https://cdn.example/x.vtt') == 'WEBVTT\n\nhello'
+    assert 'Authorization' not in calls[0][1]['headers'] and calls[0][1]['timeout'] == 20
+
+
+def test_a_signed_file_that_fails_or_is_too_big_raises(monkeypatch):
+    import peloton.api as api
+
+    monkeypatch.setattr(requests, 'get', lambda url, **kwargs: _response(403, b'Access Denied'))
+    with pytest.raises(requests.HTTPError):
+        PelotonClient.get_signed_text('https://cdn.example/x.vtt')
+    monkeypatch.setattr(api, 'SIGNED_TEXT_MAX_BYTES', 4)
+    monkeypatch.setattr(requests, 'get', lambda url, **kwargs: _response(200, b'WEBVTT'))
+    with pytest.raises(ValueError):
+        PelotonClient.get_signed_text('https://cdn.example/x.vtt')

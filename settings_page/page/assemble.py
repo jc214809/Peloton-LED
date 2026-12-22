@@ -15,6 +15,7 @@ from settings_page.page.logins_section import logins_card
 from settings_page.page.rotation_section import rotation_card
 from settings_page.page.script import SCRIPT
 from settings_page.page.shell import POWER_OUTCOMES, _topbar, document, notices
+from settings_page.page.shoutouts_section import shoutouts_card
 from settings_page.page.updates_section import updates_card
 from settings_page.page.widgets import _notice, _zone
 
@@ -28,6 +29,7 @@ SECTIONS = (  # id, nav title, icon
     ('timing', 'Timing', 'clock'),
     ('goals', 'Goals', 'target'),
     ('milestone-settings', 'Milestones', 'trophy'),
+    ('shoutouts', 'Shoutouts', 'megaphone'),
     ('schedules', 'Schedules', 'sun'),
     ('panel', 'Panel', 'board'),
     ('advanced', 'Advanced', 'sliders'),
@@ -99,6 +101,7 @@ def settings_page(  # noqa: PLR0913
     history=None,
     power_outcome=None,
     display_running=None,
+    shoutouts=None,
 ):
     """The settings form, filled from config. hotspot: the Wi-Fi setup hotspot's name when this
     browser is on it (no PIN needed). note: why config.json couldn't be read, if it couldn't.
@@ -110,7 +113,8 @@ def settings_page(  # noqa: PLR0913
     settings_page.history.rider_histories() for the Workout insights card (None leaves the list off).
     power_outcome: how the Power menu's last action went, one of POWER_OUTCOMES. display_running: whether
     the display is running (False: the menu offers Start; None, unknown: Stop). The menu sits with Sign
-    out: not on the setup hotspot, where nobody has a PIN session."""
+    out: not on the setup hotspot, where nobody has a PIN session. shoutouts:
+    settings_page.shoutouts.rider_shoutouts() for the Shoutouts card (None leaves the list off)."""
     # An older config's 0 seconds meant "off": show it as the switch it meant, as the board reads it.
     display = copy.deepcopy(section(config, 'display'))
     retire_zero_times(display, ROTATION_SECTIONS, DEFAULTS['rotation'])
@@ -133,7 +137,8 @@ def settings_page(  # noqa: PLR0913
         + f'<form method="post" action="/save" id="settings"><input type="hidden" name="{FORM_FIELD}" value="1">'
         f'<div class="stack">{general_card(merged)}{rotation_card(display, merged, matrix)}'
         f'{insights_card(merged, history, _zone(display))}{timing_card(display, merged)}'
-        f'{goals_card(config, display)}{milestones_card(config, display)}{schedules_card(display)}'
+        f'{goals_card(config, display)}{milestones_card(config, display)}'
+        f'{shoutouts_card(config, display, shoutouts, _zone(display))}{schedules_card(display)}'
         f'{panel_card(matrix)}{advanced_card(config, display, matrix)}</div>'
         + _savebar(bool(updates and updates.get('running')))
         + '</form></main></div>'

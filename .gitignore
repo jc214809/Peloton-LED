@@ -28,3 +28,4 @@ ride-ratings-cache.json
 
 # Real-row fixtures for the workout-compare expectations (scripts/export_compare_fixtures.py); private
 tests/fixtures/workout_compare/real-rows.json
+tests/fixtures/shoutouts/real/

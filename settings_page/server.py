@@ -30,7 +30,7 @@ from ipaddress import ip_address, ip_network
 from urllib.parse import parse_qs, urlsplit
 
 from peloton import notify
-from settings_page import history, logins, logo, page
+from settings_page import history, logins, logo, page, shoutouts
 from settings_page.form import apply_form
 from settings_page.pins import PIN_FILE, PIN_SHOWN_S, SESSION_S, PinGate
 from settings_page.systemd_text import timespan_seconds, unix_time
@@ -461,7 +461,6 @@ class Handler(BaseHTTPRequestHandler):
         power_outcome=None,
     ):
         loaded, problem = self.settings.load()
-        updates = self.settings.updates
         shown = config if config is not None else loaded
         return page.settings_page(
             shown,
@@ -474,7 +473,7 @@ class Handler(BaseHTTPRequestHandler):
             self._signed_in(),
             login_outcome,
             login_problems,
-            updates.view() if updates else None,
+            self.settings.updates.view() if self.settings.updates else None,
             started,
             alert_outcome,
             alert_problems,
@@ -482,6 +481,7 @@ class Handler(BaseHTTPRequestHandler):
             self.settings.workout_history(shown),
             power_outcome,
             self.settings.display_running(),
+            shoutouts.for_page(shown, self.settings.token_base, self.settings.default_token),
         )
 
     # --- routes

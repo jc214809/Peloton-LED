@@ -45,8 +45,43 @@ def _expected():
 def test_cache_file_is_byte_for_byte_the_stored_copy(tmp_path):
     dashboard = populated_dashboard(tmp_path)
     written = dashboard.cache_path.read_text(encoding='utf-8')
-    assert set(json.loads(written)['snapshot']) == set(PERSISTED_KEYS)
+    # The shoutout keys are written only once a live class has been checked, so a board's file doesn't change before.
+    assert set(json.loads(written)['snapshot']) == set(PERSISTED_KEYS) - set(SHOUTOUT_KEYS)
     assert written == _expected()
+
+
+SHOUTOUT_KEYS = ('shoutouts', 'shoutout_checked', 'shoutout_shown_at')
+SHOUTOUT = {
+    'workout_id': 'w-live',
+    'at': FIXED_NOW - 3600,
+    'instructor': 'Jess Sims',
+    'title': '45 min Bootcamp',
+    'discipline': 'bike_bootcamp',
+    'offset': 1112,
+    'quote': '@kray4567, holy hip-hop, 50 bootcamps.',
+    'name_words': 1,
+    'handle': 'kray4567',
+}
+
+
+def test_shoutouts_are_written_once_set_and_read_back(tmp_path):
+    dashboard = populated_dashboard(tmp_path)
+    dashboard._publish(shoutouts=[SHOUTOUT], shoutout_checked=['w-live', 'w-other'], shoutout_shown_at={'w-live': FIXED_NOW})
+    dashboard._persist_snapshot()
+    restored = load_snapshot(dashboard.cache_path)
+    assert restored['shoutouts'] == [SHOUTOUT]
+    assert restored['shoutout_checked'] == ['w-live', 'w-other']
+    assert restored['shoutout_shown_at'] == {'w-live': FIXED_NOW}
+
+
+def test_a_damaged_shoutout_entry_drops_only_its_own_key(tmp_path):
+    dashboard = populated_dashboard(tmp_path)
+    broken = {**SHOUTOUT, 'offset': 'soon'}
+    dashboard._publish(shoutouts=[broken], shoutout_checked=['w-live', 5], shoutout_shown_at={'w-live': 'yesterday'})
+    dashboard._persist_snapshot()
+    restored = load_snapshot(dashboard.cache_path)
+    assert restored is not None and restored['generation'] == 7
+    assert not any(key in restored for key in SHOUTOUT_KEYS)
 
 
 def test_stored_cache_loads_and_is_written_back_unchanged(tmp_path):

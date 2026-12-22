@@ -818,7 +818,7 @@ The board uses the `ride` object and the segments. The `target_metrics_data` and
 
 No field anywhere says who an instructor called out, but a class's closed captions do. They write a leaderboard name as an `@handle`, for example `@someone, holy hip-hop, 50 bootcamps, y'all. Congrats on that first official milestone.` (Jen's live Bootcamp with Jess Sims, 2026-12-22, at 18:32). The captions sit with the class's video, behind the same steps the web player uses. These came from the members.onepeloton.com bundle and were tried once, on 2026-12-22, all answering 200.
 
-**Auth:** Token · **Source:** Tested (2026-12-22, one class); not on the board (ROADMAP 38)
+**Auth:** Token · **Source:** Tested (2026-12-22); on the board since ROADMAP 38 (`peloton/dashboard_shoutouts.py`, `docs/dev/DATA.md`)
 
 1. `GET /api/ride/{ride_id}/details`: the `ride` has `has_closed_captions`, `captions` (`["de-DE", "en-US", "es-ES"]`) and `vod_stream_url` (`https://amd-vod.akamaized.net/classes/<discipline>/<MM-YYYY>/<ride_id>/1/master.m3u8?...`). A live class has `vod_stream_url: null` until its replay posts, a few hours later. Fetching `vod_stream_url` as it stands answers `403 Access Denied` from Akamai.
 2. `POST /api/ride/{ride_id}/stream?content_type=video` with body `{}` answers `{stream_history_id, stream_subscription_id, stream_subscription_id_type, url}`. `url` is the master manifest, signed for a few hours. This opens a stream, which counts toward the account's stream limit (`errorCode` 3032 `StreamLimitReached`; 3030 `MembershipMismatch`, 3031 `NoActiveSubscription` and 3038 `ClubPelotonRestricted` are the other errors the player handles). The player calls `POST /api/stream_history/{id}/heartbeat` every 30 s while playing.
@@ -828,7 +828,8 @@ No field anywhere says who an instructor called out, but a class's closed captio
 
 - **It doesn't start a workout.** The web player separately calls `POST /api/v2/workout` (`pelotonId`, `rideId`, `deviceType`, ...) to start one; never call that.
 - **Only a class taken live holds your shoutout.** An on-demand replay holds the names of the people who were live.
-- **Not every name is a handle.** Some are spoken ("Becca Boo in Palm Harbor, Florida"), so only the `@handle` form matches reliably.
+- **Not every name is a handle.** Only one shoutout in five had the name as an `@handle`; the rest spell out what the instructor said, sometimes garbled, so the board's match is loose (`docs/dev/DATA.md`, Shoutouts). Some are a first name and city alone ("Becca Boo in Palm Harbor, Florida"), which nothing matches.
+- **The caption files need no token.** The manifest, playlist and WebVTT URLs carry their own signature (`hdntl=exp=...~hmac=...`); fetched with no `Authorization` header and no cookies they answer 200 (checked 2026-12-22), so the board never sends the Peloton token to the video host.
 - **`POST /api/subscription/stream`** is also in the bundle (the client marks it auth-only), but the player plays classes through the ride call above.
 
 ### `GET /api/ride/{ride_id}/recent_following_workouts`
