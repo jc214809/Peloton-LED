@@ -8,6 +8,7 @@ from .feeds.booked_classes import valid_bookings
 from .feeds.challenges import valid_challenge
 from .feeds.club import valid_club
 from .feeds.goals import parse_milestone_key
+from .feeds.shoutouts import valid_shoutouts
 from .stats.totals import COUNT_KINDS
 
 CACHE_VERSION = 1
@@ -33,6 +34,9 @@ PERSISTED_KEYS = (
     'booked_classes',
     'club',
     'count_totals',
+    'shoutouts',
+    'shoutout_checked',
+    'shoutout_shown_at',
 )
 
 
@@ -123,6 +127,12 @@ _REPAIRS = (
     ('club', _unless_none(valid_club)),
     # Both lists of counts: damage only means the cached `totals` show (whichever count) until the next refresh.
     ('count_totals', _valid_count_totals),
+    # Shoutouts: a damaged list loses the settings page's record of them (classes already checked aren't streamed again).
+    ('shoutouts', valid_shoutouts),
+    # Checked classes: damage means the last day's live classes may be checked once more.
+    ('shoutout_checked', lambda ids: isinstance(ids, list) and all(isinstance(i, str) for i in ids)),
+    # A damaged card clock only restarts a shoutout's window.
+    ('shoutout_shown_at', _valid_pr_clock),
 )
 
 

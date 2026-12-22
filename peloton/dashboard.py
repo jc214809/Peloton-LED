@@ -4,7 +4,8 @@
 snapshot, and runs one refresh at a time. The work it orchestrates lives in sibling modules, mixed in so that
 every method still shares one `self` (and so the same locks): `dashboard_fetch` (what a refresh asks Peloton
 for), `dashboard_insight` (workout insight views), `dashboard_history` (the workout log and its history walks),
-`dashboard_celebrations` (PRs and milestones), `dashboard_lanebreak` (a Lanebreak's score, place and lanes);
+`dashboard_celebrations` (PRs and milestones), `dashboard_lanebreak` (a Lanebreak's score, place and lanes),
+`dashboard_shoutouts` (an instructor calling the rider out in a live class);
 `dashboard_state` builds the snapshot's starting points.
 """
 
@@ -27,6 +28,7 @@ from .dashboard_fetch import CHALLENGES_REFRESH_SECONDS, CLUB_REFRESH_SECONDS, F
 from .dashboard_history import HistoryMixin
 from .dashboard_insight import InsightMixin
 from .dashboard_lanebreak import LanebreakMixin
+from .dashboard_shoutouts import ShoutoutMixin
 from .dashboard_state import apply_count_choice, demo_values, initial_data, prepare_cached, slim_profile
 from .schedule import scheduled_refresh_interval
 from .selection import is_brief, last_active_day
@@ -45,7 +47,7 @@ RENEWAL_MARKER_CHECK_SECONDS = 30
 PROFILE_REFRESH_SECONDS = 24 * 3600
 
 
-class Dashboard(FetchMixin, InsightMixin, HistoryMixin, CelebrationMixin, LanebreakMixin):
+class Dashboard(FetchMixin, InsightMixin, HistoryMixin, CelebrationMixin, LanebreakMixin, ShoutoutMixin):
     def __init__(self, token_path, config, demo=False, demo_login_needed=False, client_factory=None):
         self.token_path = Path(token_path)
         self.config = config
@@ -58,6 +60,7 @@ class Dashboard(FetchMixin, InsightMixin, HistoryMixin, CelebrationMixin, Lanebr
         self._init_log_state()
         self._init_insight_state()
         self._init_lanebreak_state()
+        self._init_shoutout_state()
         self._init_page_state()
         self._data = initial_data()
         self.demo = demo
@@ -298,11 +301,13 @@ class Dashboard(FetchMixin, InsightMixin, HistoryMixin, CelebrationMixin, Lanebr
         active_day = last_active_day([w for w in workouts if not is_brief(w)], tz)
         summaries = [self._summarize(client, workout, personal_records, tz, records) for workout in active_day]
         derived = self._merge_into_log(client, user_id, me, workouts, total, tz)
+        count_totals = extract_count_totals(overview)
+        self._refresh_shoutouts(client, me, workouts, count_totals)
         with self._lock:
             generation = self._data['generation'] + 1
         refreshed_at = time.time()
         self._failures = 0
-        self._publish_totals(extract_count_totals(overview))
+        self._publish_totals(count_totals)
         delay = self._finish_attempt(
             started,
             interval,

@@ -71,7 +71,7 @@ def _tick_seconds(manager):
 # How often a long page checks for a next-class takeover (a page cut short is fine), and the pages that finish
 # first: a celebration is somebody's moment (Joel, 2026-11-15).
 TAKEOVER_CHECK_SECONDS = 1.0
-UNINTERRUPTED_PAGES = frozenset({'celebration', 'pr'})
+UNINTERRUPTED_PAGES = frozenset({'celebration', 'pr', 'shoutout'})
 
 
 def show_and_wait(manager, name, state, duration, dashboard=None, interrupt=None):
@@ -213,6 +213,8 @@ def _acknowledge_page(dashboard, name, state):
     """Tell the dashboard a page that celebrates something has been shown."""
     if name == 'pr':
         dashboard.acknowledge_pr(state.get('workout_id'))
+    elif name == 'shoutout':
+        dashboard.acknowledge_shoutout(state.get('workout_id'))
     elif name == 'username':
         dashboard.acknowledge_name_facts(state['fact_keys'])
     elif name == 'celebration' and state.get('milestone'):
@@ -351,6 +353,9 @@ def configured_profiles(config, options):
             user_display['workout_counts'] = user['workout_counts']
         if 'journey' in user:
             user_display['journey'] = user['journey']
+        # Only the rider's own other names: everyone's (display.shoutout_usernames) would match another rider.
+        if 'shoutout_usernames' in user or 'shoutout_usernames' in user_display:
+            user_display['shoutout_usernames'] = user.get('shoutout_usernames') or []
         user_display['cache_path'] = str(user_cache_path(user, config_dir, token_path))
         if user.get('log_path'):
             log_path = Path(user['log_path']).expanduser()
@@ -403,6 +408,7 @@ def _import_display():
     from display.ui.next_class_screen import NextClassScreen
     from display.ui.overlays.wifi_setup_screen import WifiSetupScreen
     from display.ui.pr_celebration import PrCelebrationScreen
+    from display.ui.shoutout_screen import ShoutoutScreen
     from display.ui.status_screen import StatusScreen
     from display.ui.streak_risk_screen import StreakRiskScreen
     from display.ui.streak_screen import StreakScreen
@@ -422,6 +428,7 @@ def _import_display():
         LastWorkoutScreen=LastWorkoutScreen,
         PrCelebrationScreen=PrCelebrationScreen,
         CelebrationScreen=CelebrationScreen,
+        ShoutoutScreen=ShoutoutScreen,
         StatusScreen=StatusScreen,
         GoalScreen=GoalScreen,
         StreakScreen=StreakScreen,
@@ -466,6 +473,7 @@ def _build_manager(matrix, display, active, ui):
         'pr', ui.PrCelebrationScreen(detail_interval=display.get('last_workout_detail_interval', LAST_WORKOUT_DETAIL_INTERVAL_SECONDS))
     )
     manager.register('celebration', ui.CelebrationScreen())
+    manager.register('shoutout', ui.ShoutoutScreen())
     manager.register('status', ui.StatusScreen())
     manager.register('goal', ui.GoalScreen())
     manager.register('streak', ui.StreakScreen())

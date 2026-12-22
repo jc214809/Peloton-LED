@@ -24,6 +24,7 @@ from .config_rules import (
     whole_number,
 )
 from .feeds.booked_classes import TAKEOVER_MAX_MINUTES
+from .feeds.shoutouts import SHOUTOUT_HOURS_DEFAULT
 from .screen_times import retire_zero_times
 from .selection import normalize_discipline
 from .stats.journey import DEFAULT_JOURNEY, DISTANCE_DISCIPLINES
@@ -71,6 +72,7 @@ DEFAULTS = {
     'milestone_pages': 3,
     # A PR older than this many days isn't celebrated; None celebrates any not yet shown.
     'pr_max_age_days': None,
+    'shoutout_hours': SHOUTOUT_HOURS_DEFAULT,  # a shoutout card's hours from its first showing (ROADMAP 38)
     # The Next class page takes over the panel this many minutes before a booked class starts
     # (0 is off, up to TAKEOVER_MAX_MINUTES); only with next_class in rotation.
     'next_class_takeover_minutes': 5,
@@ -378,6 +380,14 @@ _MILESTONES_RULES = [
 
 _WORKOUT_COUNTS_RULES = [Rule('workout_counts', lambda value: value in COUNT_KINDS, '{prefix}workout_counts must be overall or peloton')]
 
+
+# Other leaderboard names a rider has used, matched in class captions too (ROADMAP 38).
+def _usernames(names):
+    return isinstance(names, list) and all(is_nonblank_str(n) and len(n) <= 40 for n in names)
+
+
+_SHOUTOUT_USERNAMES_RULES = [Rule('shoutout_usernames', or_none(_usernames), '{prefix}shoutout_usernames must be a list of usernames')]
+
 _JOURNEY_SHAPE = [Rule('journey', _has_journey_keys, '{prefix}journey needs from, to and miles')]
 
 _JOURNEY_RULES = [
@@ -499,6 +509,8 @@ _DISPLAY_RULES = [
     Rule('milestone_step', whole_number(0), 'display.milestone_step must be a non-negative integer'),
     Rule('pr_max_age_days', or_none(whole_number(1)), 'display.pr_max_age_days must be a whole number of days of at least 1, or null'),
     Rule('workout_insights', is_bool, 'display.workout_insights must be true or false'),
+    Rule('shoutout_hours', whole_number(1, 24 * 14), 'display.shoutout_hours must be a whole number of hours from 1 to 336'),
+    *_SHOUTOUT_USERNAMES_RULES,
     _display_at_least('milestone_within', 1),
     _display_at_least('milestone_pages', 1),
     Rule(
@@ -525,6 +537,7 @@ def _validate_user(path, user, prefix, seen):
         run(_WORKOUT_COUNTS_RULES, path, user, prefix)
     if 'journey' in user:
         _validate_journey(path, user, prefix)
+    run(_SHOUTOUT_USERNAMES_RULES, path, user, prefix)
 
 
 def _validate_users(path, users):

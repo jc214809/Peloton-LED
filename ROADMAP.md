@@ -19,6 +19,7 @@ Planned work. Each item is one branch and one PR into `develop-beta`; delete it 
 31 Redraw the 64x32 contact sheets ── independent
 32 Judge the bike on output against the class plan ── after the missed-callout rule; reshapes 25-27 and the CADENCE/RESISTANCE LOW flags
 36 Personal Bests page ── after the PR card's Best Times (#156)
+39 Shoutouts look-back ── after the shoutout card (built 2026-12-22); waits on Joel's answer
 ```
 
 Suggested order: 1, then the remaining items. Item 1 adds frames to a screen that shares its page time across frames (`peloton/screen_times.py`), so more stats mean a longer minimum page. Icon touch-ups (22) whenever Joel has time.
@@ -346,6 +347,9 @@ Joel's words, 2026-11-22, as he said them:
 > Also, can we look into other PRs, like mile? Today I had 3 different personal bests. Maybe they're not PRs, but we should maybe create a section for personal bests.
 
 The first half is built: the PR card now lists every record a workout broke, the Tread's and the Row's Best Times included (#156, 2026-11-22). This is the second half, a rotation page of the rider's bests. Mocked with real data the same day (`pb-page.png`, not in the repo): P1 Best Times only (the Tread distances with the date each was set; up to 6 on 64x64, 4 on 64x32, so more take turns), P2 one page per discipline of its output record by class length (up to 7 pages for Joel), P3 the newest bests across everything (compact, but labels like `ROW BC 30` read badly). Recommended P1; Joel hasn't picked. Data: the board reads `/api/user/{id}/personal_records` every refresh (since 2026-11-22, #156), which has both Best Times groups (`running_metric_splits`, `rowing_metric_splits`: `peloton/stats/records.py` `is_best_times_group`), and saves every record, Best Times included (`seconds`, `label`, the `previous` one), in the snapshot's `personal_records`: the page can read that table, no new persisted key. Size it for the longest labels (`HALF MARATHON`, `MARATHON 4:59:59`) on both heights. Depends on: nothing.
+
+### 39. Shoutouts: look back through past live classes once (open question)
+The shoutout card (built from item 38, 2026-12-22) checks only live classes from the day the board starts doing it. Looking back would find old shoutouts for the settings page's list, and it's the only way an old username (`shoutout_usernames`) finds anything: about 315 live classes for both riders since 2020, 16 of them retired (`403`, `errorCode` 3030), one stream each, spread out under the account's stream limit (3032). Asked Joel on 2026-12-22, no answer yet; until then the board starts at zero. The steps and the matcher are in `docs/dev/DATA.md` (Shoutouts).
 
 ## Joel, by hand
 

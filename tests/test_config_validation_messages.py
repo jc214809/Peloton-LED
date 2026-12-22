@@ -30,6 +30,7 @@ BRIGHTNESS_KEYS = 'display.brightness_schedule requires day, night, day_start, a
 REFRESH_KEYS = 'display.refresh_schedule requires quiet_start, quiet_end, and quiet_interval'
 REMINDER_TEXT = 'display.streak_reminder_day must be 0 (Monday) to 6 (Sunday), or null'
 PR_AGE_TEXT = 'display.pr_max_age_days must be a whole number of days of at least 1, or null'
+SHOUTOUT_HOURS_TEXT = 'display.shoutout_hours must be a whole number of hours from 1 to 336'
 DISCIPLINES_TEXT = 'display.journey.disciplines must be a non-empty list of discipline names'
 RGB_TEXT = 'matrix.rgb_sequence must be an ordering of R, G and B, e.g. "RBG"'
 GPIO_TEXT = 'matrix.gpio_mapping must be one of regular, adafruit-hat, adafruit-hat-pwm, or null'
@@ -408,6 +409,22 @@ DISPLAY_SCALARS = [
     case(display(pr_max_age_days=0), PR_AGE_TEXT, 'pr-max-age-zero'),
     case(display(pr_max_age_days=True), PR_AGE_TEXT, 'pr-max-age-bool'),
     case(display(pr_max_age_days=2.5), PR_AGE_TEXT, 'pr-max-age-float'),
+    case(display(shoutout_hours=0), SHOUTOUT_HOURS_TEXT, 'shoutout-hours-zero'),
+    case(display(shoutout_hours=337), SHOUTOUT_HOURS_TEXT, 'shoutout-hours-past-two-weeks'),
+    case(display(shoutout_hours=None), SHOUTOUT_HOURS_TEXT, 'shoutout-hours-null'),
+    case(display(shoutout_hours=1.5), SHOUTOUT_HOURS_TEXT, 'shoutout-hours-float'),
+    case(display(shoutout_usernames='kray4567'), 'display.shoutout_usernames must be a list of usernames', 'shoutout-names-not-list'),
+    case(display(shoutout_usernames=['']), 'display.shoutout_usernames must be a list of usernames', 'shoutout-names-blank'),
+    case(
+        {'users': [{'name': 'A', 'shoutout_usernames': ['ok', 'x' * 41]}]},
+        'users[0].shoutout_usernames must be a list of usernames',
+        'user-shoutout-names-too-long',
+    ),
+    case(
+        {'users': [{'name': 'A', 'shoutout_usernames': [5]}]},
+        'users[0].shoutout_usernames must be a list of usernames',
+        'user-shoutout-names-number',
+    ),
     case(display(workout_insights='yes'), 'display.workout_insights must be true or false', 'workout-insights'),
     case(display(workout_insights=None), 'display.workout_insights must be true or false', 'workout-insights-null'),
     *[

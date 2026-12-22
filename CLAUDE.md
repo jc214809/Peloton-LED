@@ -49,7 +49,7 @@ PRs go into `develop-beta` (the old `develop` is stale, ignore it); a release is
 
 ## Never commit
 
-`config.json` (the live config, untracked; `config.json-example` is the template), `config.local.json`, `cookies*` (tokens), `training-data/`, `*.workout-rows.json`, `tests/fixtures/workout_compare/real-rows.json`. The repo is public: the workout-compare spec and plans stay outside it.
+`config.json` (the live config, untracked; `config.json-example` is the template), `config.local.json`, `cookies*` (tokens), `training-data/`, `*.workout-rows.json`, `tests/fixtures/workout_compare/real-rows.json`, `tests/fixtures/shoutouts/real/` (real class captions). The repo is public: the workout-compare spec and plans stay outside it.
 
 ## Architecture
 
@@ -69,8 +69,8 @@ Read the note before changing its area; update it in the same PR.
 
 | Area | Note |
 |---|---|
-| Display loop, rotation, screen times, milestones and countdown, PR celebration, workout-page stats, challenges page, next booked class, Club Peloton page, Lanebreak frames | `docs/dev/ROTATION.md` |
-| Peloton API, `Dashboard`, workout log, Overall/Peloton workout counts, journey, activity figures, name-page facts engine, challenges fetch, bookings fetch, Club Peloton fetch, Lanebreak fetch, personal records and Best Times | `docs/dev/DATA.md` (built facts and ideas: `docs/NAME-PAGE-FACTS.md`; log design: `docs/WORKOUT-LOG-PLAN.md`) |
+| Display loop, rotation, screen times, milestones and countdown, PR celebration, workout-page stats, challenges page, next booked class, Club Peloton page, Lanebreak frames, shoutout card | `docs/dev/ROTATION.md` |
+| Peloton API, `Dashboard`, workout log, Overall/Peloton workout counts, journey, activity figures, name-page facts engine, challenges fetch, bookings fetch, Club Peloton fetch, Lanebreak fetch, personal records and Best Times, shoutouts (class captions) | `docs/dev/DATA.md` (built facts and ideas: `docs/NAME-PAGE-FACTS.md`; log design: `docs/WORKOUT-LOG-PLAN.md`) |
 | Workout compare and the board's insights | `docs/dev/WORKOUT-INSIGHTS.md` |
 | Settings page, PIN, Power menu, Wi-Fi setup | `docs/dev/SETTINGS-PAGE.md` |
 | Installer, systemd units, token renewal, Pushover, root/PWM/audio on the Pi | `docs/dev/BOARD-INSTALL.md` (troubleshooting for people: `docs/install.md`) |

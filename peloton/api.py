@@ -31,6 +31,8 @@ LANEBREAK_MINE_QUERY = (
 )
 # The rider's newest runs on a track looked at when checking that a run is on it (newest first, so a new run leads).
 LANEBREAK_MINE_SIZE = 50
+# A class's manifest, captions playlist or caption file is a few KB to ~60 KB; anything past this isn't one.
+SIGNED_TEXT_MAX_BYTES = 2 * 1024 * 1024
 LANEBREAK_LANES_QUERY = (
     'query LanebreakLanes { odysseyConfiguration { __typename '
     '... on OdysseyTreadConfiguration { difficultyConfigs { slug laneConfigs { index minIncline maxIncline } } } '
@@ -207,6 +209,33 @@ class PelotonClient:
     def get_lanebreak_lanes(self, platform: str) -> dict[str, Any]:
         """One machine's Lanebreak lanes: each difficulty's six incline or resistance bands (~1.5 KB)."""
         return self._graphql(LANEBREAK_LANES_QUERY, platform=platform)
+
+    def open_class_stream(self, ride_id: str) -> tuple[int, dict[str, Any] | None]:
+        """Open a stream of a class's replay, as the web player does, for its captions: (HTTP status, body or None).
+        200's body has the signed manifest `url` and the `stream_history_id` to close it with; a refusal's has an
+        `errorCode` (3032: the account's stream limit). It counts toward that limit until closed, so close it at once.
+        Never `POST /api/v2/workout`, which starts a workout. Not through `_get`: a refusal here says nothing about
+        the token."""
+        resp = self._session.post(f'{BASE}/api/ride/{ride_id}/stream', params={'content_type': 'video'}, json={}, timeout=20)
+        try:
+            body = resp.json()
+        except ValueError:
+            body = None
+        return resp.status_code, body if isinstance(body, dict) else None
+
+    def close_class_stream(self, stream_history_id: str) -> int:
+        """Close a stream `open_class_stream` opened; the HTTP status."""
+        return self._session.delete(f'{BASE}/api/stream_history/{stream_history_id}', timeout=20).status_code
+
+    @staticmethod
+    def get_signed_text(url: str) -> str:
+        """A manifest, playlist or caption file from the video host. Its URL carries its own signature, so the
+        Peloton token is never sent there. Raises ValueError past SIGNED_TEXT_MAX_BYTES."""
+        resp = requests.get(url, headers={'User-Agent': 'peloton-led/1.0'}, timeout=20)
+        resp.raise_for_status()
+        if len(resp.content) > SIGNED_TEXT_MAX_BYTES:
+            raise ValueError('Caption file too large')
+        return resp.content.decode('utf-8', errors='replace')
 
     def get_reservations(self, user_id: str) -> dict[str, Any]:
         """The live and encore classes the rider booked: only their IDs (`peloton_id`), unsorted."""

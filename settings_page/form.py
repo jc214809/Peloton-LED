@@ -308,6 +308,22 @@ def _apply_workout_counts(form, new, display, problems):
             _set_or_drop(form, user, 'workout_counts', f'rider_{index}_workout_counts', str)
 
 
+def _usernames(text):
+    return [name for name in dict.fromkeys(part.strip().lstrip('@') for part in re.split(r'[,\s]+', text)) if name]
+
+
+def _apply_shoutouts(form, new, display, problems):
+    """Shoutouts card: the card's hours (blank is the default) and the other usernames each rider had (blank: none).
+    A form without the fields leaves them alone."""
+    if 'shoutout_hours' in form:
+        _set_or_drop(form, display, 'shoutout_hours', 'shoutout_hours')
+    if 'shoutout_usernames' in form:
+        _set_or_drop(form, display, 'shoutout_usernames', 'shoutout_usernames', _usernames)
+    for index, user in riders(new):
+        if f'rider_{index}_shoutout_usernames' in form and _one(form, f'rider_{index}_name') == user['name']:
+            _set_or_drop(form, user, 'shoutout_usernames', f'rider_{index}_shoutout_usernames', _usernames)
+
+
 def _apply_matrix_field(form, matrix, key):
     """One matrix setting from its posted field, when posted: blank is the app's default."""
     field = f'matrix_{key}'
@@ -345,6 +361,7 @@ FORM_SECTIONS = (
     _apply_goals_and_milestones,
     _apply_riders,
     _apply_workout_counts,
+    _apply_shoutouts,
     _apply_panel,
 )
 

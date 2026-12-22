@@ -61,6 +61,19 @@ def test_cache_rotation_with_a_rival_and_no_overlays(tmp_path, capsys):
     assert '-> ' + str(out) in capsys.readouterr().out
 
 
+def test_cache_rotation_draws_a_shoutout_card(tmp_path, capsys):
+    snapshot = {**load_snapshot_for(SimpleNamespace(demo=True)), 'last_updated': 1773496800}
+    workout_id = snapshot['summaries'][0]['workout_id']
+    snapshot['shoutouts'] = [
+        {'workout_id': workout_id, 'at': 1, 'instructor': 'Jess Sims', 'offset': 1112, 'quote': '@kray4567, 50 bootcamps.', 'name_words': 1}
+    ]
+    cache = tmp_path / 'cache.json'
+    save_snapshot(cache, snapshot)
+    out = tmp_path / 'sheet.png'
+    render_rotation.main(['--cache', str(cache), '--username', 'Joel', '--no-overlays', '--out', str(out)])
+    assert '-> ' + str(out) in capsys.readouterr().out
+
+
 def test_cache_rotation_reads_the_workout_log_and_config_route(tmp_path, capsys):
     from peloton.workouts.workout_log import WorkoutLog, default_log_path
 
@@ -115,6 +128,15 @@ def test_source_is_required():
 def test_frame_times_per_page_kind():
     assert frame_times('logo', {}, 1.0, 4) == [0.5]
     assert len(frame_times('pr', {}, 10, 4)) == 2
+    shoutout = {
+        'workout_id': 'w',
+        'at': 1,
+        'offset': 1112,
+        'quote': "@kray4567, holy hip-hop, 50 bootcamps, y'all. Congrats on that first official milestone.",
+        'name_words': 1,
+    }
+    # the card, then a frame per quote page: 2 on 64 rows, 3 on 32
+    assert frame_times('shoutout', shoutout, 15, 4, 64) == [2.5, 4.0, 8.0] and len(frame_times('shoutout', shoutout, 15, 4, 32)) == 4
     assert frame_times('username', {'details': ['a', 'b', 'c']}, 10, 4)[0] == 0.6
     assert len(frame_times('username', {'details': ['a', 'b', 'c']}, 10, 4)) == 3
     assert len(frame_times('versus', {'riders': []}, 30, 4)) >= 1

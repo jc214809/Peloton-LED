@@ -137,6 +137,7 @@ def test_configured_profiles_apply_per_rider_settings(tmp_path):
             'workout_counts': 'peloton',
             'journey': {'miles': 1000},
             'cache_path': 'caches/joel.json',
+            'shoutout_usernames': ['OldJC22'],
         },
         {'name': 'Jen', 'token_path': '/var/lib/peloton-led/jen.txt', 'cache_path': '/tmp/jen.json', 'log_path': 'logs/jen.json'},
         {'name': 'Kid'},
@@ -159,3 +160,8 @@ def test_configured_profiles_apply_per_rider_settings(tmp_path):
     assert jen['dashboard'].log_path == tmp_path / 'logs' / 'jen.json'
     assert kid['dashboard'].log_path == tmp_path / 'cookies-kid-dashboard-cache.workouts.json'
     assert 'weekly_goals' not in display  # the shared display config is untouched
+    # Other usernames are the rider's own: never another rider's, never shared.
+    assert joel['dashboard'].config['shoutout_usernames'] == ['OldJC22'] and 'shoutout_usernames' not in jen['dashboard'].config
+    display['shoutout_usernames'] = ['shared9']
+    _, jen, _ = peloton_led.configured_profiles({'display': display, 'users': users}, options)
+    assert jen['dashboard'].config['shoutout_usernames'] == []
