@@ -19,6 +19,7 @@ Planned work. Each item is one branch and one PR into `develop-beta`; delete it 
 31 Redraw the 64x32 contact sheets ── independent
 32 Judge the bike on output against the class plan ── after the missed-callout rule; reshapes 25-27 and the CADENCE/RESISTANCE LOW flags
 36 Personal Bests page ── after the PR card's Best Times (#156)
+38 Shoutout card ── independent; class captions via the web player's stream steps
 ```
 
 Suggested order: 1, then the remaining items. Item 1 adds frames to a screen that shares its page time across frames (`peloton/screen_times.py`), so more stats mean a longer minimum page. Icon touch-ups (22) whenever Joel has time.
@@ -346,6 +347,37 @@ Joel's words, 2026-11-22, as he said them:
 > Also, can we look into other PRs, like mile? Today I had 3 different personal bests. Maybe they're not PRs, but we should maybe create a section for personal bests.
 
 The first half is built: the PR card now lists every record a workout broke, the Tread's and the Row's Best Times included (#156, 2026-11-22). This is the second half, a rotation page of the rider's bests. Mocked with real data the same day (`pb-page.png`, not in the repo): P1 Best Times only (the Tread distances with the date each was set; up to 6 on 64x64, 4 on 64x32, so more take turns), P2 one page per discipline of its output record by class length (up to 7 pages for Joel), P3 the newest bests across everything (compact, but labels like `ROW BC 30` read badly). Recommended P1; Joel hasn't picked. Data: the board reads `/api/user/{id}/personal_records` every refresh (since 2026-11-22, #156), which has both Best Times groups (`running_metric_splits`, `rowing_metric_splits`: `peloton/stats/records.py` `is_best_times_group`), and saves every record, Best Times included (`seconds`, `label`, the `previous` one), in the snapshot's `personal_records`: the page can read that table, no new persisted key. Size it for the longest labels (`HALF MARATHON`, `MARATHON 4:59:59`) on both heights. Depends on: nothing.
+
+### 38. Shoutout card: the instructor called you out in a live class
+Joel's words, 2026-12-21 and 2026-12-22, as he said them:
+> Is there a way to tell who got called out in the class in the api
+>
+> Jen got one today in her bike bootcamp
+>
+> do it
+
+No API field or GraphQL query names who an instructor called out, but the class's closed captions do, and they write a leaderboard name as an `@handle`. Checked on 2026-12-22 on Jen's live 45 min Bootcamp with Jess Sims: at 18:32 the captions read "@<her name>, holy hip-hop, 50 bootcamps, y'all. Congrats on that first official milestone." The steps (from the web player's code, tried once on Joel's account, all 200) are in `docs/PELOTON-API.md`, "Class captions (shoutouts)". Open a stream with `POST /api/ride/{ride}/stream?content_type=video`. Read the signed master manifest and its English `TYPE=SUBTITLES` playlist, then fetch the WebVTT file (one segment, ~57 KB for 45 min). Close the stream with `DELETE /api/stream_history/{id}`. Never call `POST /api/v2/workout`, which starts a workout. A stream counts toward the account's stream limit (error 3032), so it is opened only for a few seconds and retried later when the limit is reached.
+
+Only a class taken live can hold your shoutout; an on-demand replay holds other people's. "Live" here means the workout started 15 minutes before to 10 minutes after the class's `scheduled_start_time`. That was 8 of Joel's 229 classes and 12 of Jen's 521 over the past year, all but one with captions, so about 20 checks a year. The replay posts a few hours after the class (`vod_stream_url` is null until then): ask the class about hourly and give up after a day. That's about 10-15 requests per live class, around 300 a year. Shape, like the Lanebreak stats (`dashboard_lanebreak.py`):
+- **API calls** in `peloton/api.py`: open and close a stream, fetch the manifest, playlist and captions.
+- **Caption parser** in a stdlib-only `peloton/feeds/` module: match the rider's username loosely (see "Matching" below), and keep the cue, the next one (it usually holds the reason) and the time in class.
+- **Dashboard mixin:** cached per workout; never fails a refresh, and a 401 from the main API keeps its usual meaning.
+- **Summary key:** `summary['shoutout']`, present only when found, so other summaries and the cache's bytes don't change.
+- **The card:** like the PR celebration ("JESS SIMS SHOUTED YOU OUT", then the line, scrolling). Real-data mock-ups for Joel to pick from first, and sized for the longest lines on both heights.
+- **Tests:** no replay yet, no captions, 403 or an expired link, stream limit, name not found, a name only spoken (no `@handle`), several caption segments.
+
+**Matching** (sweep of 2026-12-22): the riders have 315 live classes between them since 2020, 37 of them on a discipline milestone. The 22 live classes of 2026 and the 35 milestone classes were checked, one stream each. 16 of the milestone classes, all from 2020-22, answered `403` with `error_code` 3030 "Content is Not Available": Peloton retired them. Five shoutouts were found, and **only one had the handle written as an `@handle`**. In the other four the captions spelled out what the instructor said, and two came out garbled:
+- the handle's letters with a space and its digits split up (shaped like "K Ray, 45, 67" or "Katie, 4, 567" for a made-up `kray4567`);
+- sound-alike spellings (shaped like "XXMarkSunX" or "the Mark sun" for a made-up `xxmarksonxx`).
+
+A plain `@handle` match finds 1 in 5. So the parser matches:
+- the handle's letters with any spaces or punctuation between them;
+- its digits in any grouping, near a letters match;
+- a near spelling of the letters part.
+
+It needs tests that catch all five without matching other members' names nearby that share the rider's first name or part of the handle. The milestone or reason is usually in the same cue ("200 walks", "knocking out 100 bootcamps"), but not always: Cody read one off a list with no reason. The real lines name the riders, so they stay out of the public repo, in a gitignored fixture like `tests/fixtures/workout_compare/real-rows.json`. Committed tests use made-up names shaped the same way.
+
+Not covered: shoutouts said aloud by first name and city alone ("Becca Boo in Palm Harbor, Florida"). Matching first name plus city might catch them, but could misfire. Risk: these are the website player's steps, not a published API, so they can change without notice. Any failure just means no card. Depends on: nothing.
 
 ## Joel, by hand
 
