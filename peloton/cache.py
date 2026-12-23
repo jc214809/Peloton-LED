@@ -37,6 +37,7 @@ PERSISTED_KEYS = (
     'shoutouts',
     'shoutout_checked',
     'shoutout_shown_at',
+    'shoutout_lookback',
 )
 
 
@@ -106,6 +107,23 @@ def _valid_count_totals(count_totals):
     )
 
 
+def _ids(value):
+    return isinstance(value, list) and all(isinstance(i, str) for i in value)
+
+
+def _valid_lookback(state):
+    return (
+        isinstance(state, dict)
+        and _ids(state.get('handles'))
+        and (state.get('classes') is None or (_is_int(state['classes']) and state['classes'] >= 0))
+        and _ids(state.get('checked'))
+        and _ids(state.get('failed'))
+        and _is_int(state.get('found'))
+        and state['found'] >= 0
+        and (state.get('finished_at') is None or _is_number(state['finished_at']))
+    )
+
+
 # A damaged entry is dropped on its own (the cache is kept); the comment says what the loss costs.
 _REPAIRS = (
     # A damaged records table only loses PR gains.
@@ -130,9 +148,11 @@ _REPAIRS = (
     # Shoutouts: a damaged list loses the settings page's record of them (classes already checked aren't streamed again).
     ('shoutouts', valid_shoutouts),
     # Checked classes: damage means the last day's live classes may be checked once more.
-    ('shoutout_checked', lambda ids: isinstance(ids, list) and all(isinstance(i, str) for i in ids)),
+    ('shoutout_checked', _ids),
     # A damaged card clock only restarts a shoutout's window.
     ('shoutout_shown_at', _valid_pr_clock),
+    # The shoutout look-back: damage only means it looks back once more.
+    ('shoutout_lookback', _valid_lookback),
 )
 
 

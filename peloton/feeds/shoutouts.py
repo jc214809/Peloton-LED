@@ -26,9 +26,16 @@ STREAM_LIMIT = 3032
 QUOTE_MAX_CHARS = 160
 # Caption files the board will read for one class (one ~57 KB WebVTT segment for 45 minutes).
 MAX_SEGMENTS = 40
-# Match rules (ROADMAP 38): a near spelling needs this ratio and a letters part this long, and the milestone nearby.
+# Match rules (ROADMAP 38): a near spelling needs this ratio, a letters part this long and as many letters said (a
+# spoken `Bill` isn't `bmill`), and a milestone class (or a birthday word on the rider's birthday).
 NEAR_RATIO = 0.8
 NEAR_MIN_LETTERS = 5
+# Milestone classes, by the rider's count of the discipline then (Joel, 2026-12-22: "Just look to see if they are
+# actually on a milestone ride"; the instructor needn't say the number): 1, 10, 25, 50, 75, 100, then every 50.
+# Peloton's badges come at fewer numbers (no badge at a 400th ride, which an instructor called out), so the count
+# decides, not the badges.
+SMALL_MILESTONES = frozenset({1, 10, 25, 50, 75})
+MILESTONE_EVERY = 50
 # The whole handle spelled out, decorations and all, is enough on its own from this many letters.
 SPELLED_MIN_LETTERS = 8
 # Digits in any grouping after a word this close to the letters part, starting with the same letter.
@@ -226,9 +233,13 @@ def _birthday_near(cues, index) -> bool:
     return any(_BIRTHDAY.search(text) for _, text in cues[max(0, index - 1) : index + 2])
 
 
-def _milestone_near(cues, index, milestones) -> bool:
-    nearby = ' '.join(text for _, text in cues[index : index + 2]).replace(',', '')
-    return any(re.search(rf'(?<!\d){int(m)}(?!\d)', nearby) for m in milestones if _number(m) and m > 0)
+def is_milestone(count) -> bool:
+    """Whether a discipline count is a milestone class: 1, 10, 25, 50, 75, 100, then every 50."""
+    return (
+        isinstance(count, int)
+        and not isinstance(count, bool)
+        and (count in SMALL_MILESTONES or (count >= 100 and count % MILESTONE_EVERY == 0))
+    )
 
 
 def _digits_after(words, after, wanted) -> int:
@@ -275,7 +286,8 @@ def _match_at(words, i, handle, cue_counts) -> int:
         if taken:
             return span + taken
     spelled = best == 1.0 and len(letters) >= SPELLED_MIN_LETTERS
-    near = best >= NEAR_RATIO and len(core) >= NEAR_MIN_LETTERS and cue_counts(words[i][1])
+    said = sum(len(word) for word, _ in words[i : i + span])
+    near = best >= NEAR_RATIO and min(len(core), said) >= NEAR_MIN_LETTERS and cue_counts(words[i][1])
     return span if spelled or near else 0
 
 
@@ -285,13 +297,16 @@ def find_shoutout(cues, handles, milestones=(), birthday=False) -> dict | None:
 
     Matches (ROADMAP 38, 42 real caption files): an exact `@handle`; the whole handle spelled out (8+ letters);
     the handle's digits in any grouping right after a word close to its letters with the same first letter
-    (`Kary, 4, 567`); a near spelling (ratio 0.8+, 5+ letters) only when one of `milestones` (the class's milestone
-    number) is in that cue or the next, or, with `birthday` (the class is on the rider's birthday, `on_birthday`), a
-    birthday word is in that cue or the ones either side. A misspelled shoutout in any other class is missed on
-    purpose: without that rule another member's first name matched a handle that starts the same way."""
+    (`Kary, 4, 567`); a near spelling (ratio 0.8+, 5+ letters in the handle and as said: `Clark stir`) anywhere in a
+    milestone class (one of `milestones`, the rider's counts of the discipline then, `is_milestone`; the number
+    needn't be said: a roll call says it after the names), or, with `birthday` (the class is on the rider's birthday,
+    `on_birthday`), beside a birthday word in that cue or the ones either side. A misspelled shoutout in any other
+    class is missed on purpose: without that rule another member's first name matched a handle that starts the same
+    way."""
+    milestone_class = any(is_milestone(m) for m in milestones or ())
 
     def cue_counts(index):
-        return _milestone_near(cues, index, milestones) or (birthday and _birthday_near(cues, index))
+        return milestone_class or (birthday and _birthday_near(cues, index))
 
     handles = [_Handle(h) for h in dict.fromkeys(h.strip() for h in handles or () if isinstance(h, str)) if h]
     words = [(_token(word), index) for index, (_, text) in enumerate(cues) for word in text.split()]

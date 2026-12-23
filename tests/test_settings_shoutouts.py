@@ -8,6 +8,7 @@ from peloton.cache import save_snapshot
 from settings_page import page, shoutouts
 from settings_page.form import apply_form
 from settings_page.history import cache_paths, rows_paths
+from settings_page.page.shoutouts_section import lookback_line
 from tests.test_settings_form import TWO_RIDERS, _card, posted
 
 SHOUTOUT = {
@@ -31,6 +32,7 @@ def test_the_card_is_on_the_page_with_its_fields():
     assert 'name="shoutout_hours"' in card and 'placeholder="48"' in card and 'max="336"' in card
     assert 'name="rider_0_shoutout_usernames"' in card and 'name="rider_1_shoutout_usernames"' in card
     assert 'Shoutouts so far' not in card  # no list given: only the settings
+    assert 'Adding one makes the board look back' in card
     single = _card(page.settings_page(ONE_RIDER), 'shoutouts')
     assert 'name="shoutout_usernames"' in single and 'rider_0' not in single
 
@@ -105,7 +107,7 @@ def test_shoutouts_are_read_from_each_riders_cache_newest_first(tmp_path):
 def test_a_damaged_cache_lists_nothing(tmp_path, caplog):
     (tmp_path / 'joel.json').write_text('{"version": 1, "snapshot": "broken"}')
     config = {'users': [{'name': 'Joel', 'cache_path': 'joel.json'}]}
-    assert shoutouts.rider_shoutouts(config, tmp_path, tmp_path / 'token') == [{'name': 'Joel', 'shoutouts': []}]
+    assert shoutouts.rider_shoutouts(config, tmp_path, tmp_path / 'token') == [{'name': 'Joel', 'shoutouts': [], 'lookback': None}]
     assert 'Could not read the shoutouts' in caplog.text
     payload = {'version': 1, 'snapshot': {'summaries': [], 'totals': {}, 'last_updated': 1.0, 'shoutouts': [{'quote': 5}]}}
     (tmp_path / 'joel.json').write_text(json.dumps(payload) + ' ')
@@ -123,3 +125,27 @@ def test_a_single_rider_board_reads_the_cache_the_display_uses(tmp_path):
     ]
     assert cache_paths({'display': {'cache_path': 'c.json'}}, tmp_path, tmp_path / 't') == [('This board', tmp_path / 'c.json')]
     assert rows_paths({'display': {'cache_path': 'c.json'}}, tmp_path, tmp_path / 't')[0][1].name.startswith('c')
+
+
+LOOKBACK = {'handles': ['kray4567'], 'classes': 40, 'checked': ['a'] * 11, 'failed': ['b'], 'found': 2, 'finished_at': None}
+
+
+def test_each_rider_says_where_the_lookback_is():
+    zone = page._zone({'timezone': 'America/New_York'})
+    assert 'once the board has your whole history' in lookback_line(None, zone)
+    assert lookback_line({**LOOKBACK, 'classes': None}, zone) == 'Looking back: reading your workout history.'
+    assert 'Looking back: 12 of 40 classes checked' in lookback_line(LOOKBACK, zone)
+    finished = lookback_line({**LOOKBACK, 'finished_at': SHOUTOUT['at']}, zone)
+    assert finished.startswith('Looked back ') and '40 milestone or birthday classes, 2 shoutouts found' in finished
+    assert '1 couldn&rsquo;t be read' in finished
+    clean = lookback_line({**LOOKBACK, 'classes': 1, 'found': 1, 'failed': [], 'finished_at': 1.0}, zone)
+    assert '1 milestone or birthday class, 1 shoutout found.' in clean and 'read' not in clean
+    found = [{'name': 'Joel', 'shoutouts': [SHOUTOUT], 'lookback': LOOKBACK}, {'name': 'Jen', 'shoutouts': [], 'lookback': None}]
+    card = _card(page.settings_page(TWO_RIDERS, shoutouts=found), 'shoutouts')
+    assert '12 of 40 classes checked' in card and 'once the board has your whole history' in card
+
+
+def test_the_lookback_state_is_read_from_each_riders_cache(tmp_path):
+    config = {'users': [{'name': 'Joel', 'cache_path': 'joel.json'}]}
+    save_snapshot(tmp_path / 'joel.json', {'summaries': [], 'totals': {}, 'last_updated': 1.0, 'shoutout_lookback': LOOKBACK})
+    assert shoutouts.rider_shoutouts(config, tmp_path, tmp_path / 'token')[0]['lookback'] == LOOKBACK

@@ -1,6 +1,10 @@
 import pytest
 
 
+def pytest_configure(config):
+    config.addinivalue_line('markers', 'lookback: the test runs the shoutout look-back (off in every other test)')
+
+
 @pytest.fixture(scope='session', autouse=True)
 def parse_each_font_once():
     """bdfparser reads a BDF in pure Python (~0.5 s a font) and every render re-runs initialize_fonts, which
@@ -25,6 +29,14 @@ def parse_each_font_once():
 def no_history_batch_pause(monkeypatch):
     """History walks pause a second between batches on a board; not in tests."""
     monkeypatch.setattr('peloton.dashboard_history.HISTORY_BATCH_PAUSE_SECONDS', 0)
+
+
+@pytest.fixture(autouse=True)
+def no_shoutout_lookback(request, monkeypatch):
+    """The shoutout look-back is a background thread that walks the whole history: off in every test but its own
+    (marked `lookback`), so a refresh test's request counts stay its own."""
+    if 'lookback' not in request.keywords:
+        monkeypatch.setattr('peloton.dashboard_lookback.LookbackMixin._maybe_look_back', lambda *args, **kwargs: None)
 
 
 @pytest.fixture(autouse=True)

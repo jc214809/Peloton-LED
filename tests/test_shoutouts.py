@@ -25,6 +25,7 @@ from peloton.feeds.shoutouts import (
     due_shoutouts,
     find_shoutout,
     handle_parts,
+    is_milestone,
     live_class,
     on_birthday,
     parse_cues,
@@ -282,15 +283,29 @@ def test_an_unreadable_class_start_is_never_on_the_birthday(start):
     assert on_birthday(start, (1, 1), 'UTC') is False
 
 
-def test_a_near_spelling_needs_the_milestone_in_that_cue_or_the_next():
+def test_a_near_spelling_counts_anywhere_in_a_milestone_class():
     # Shaped like a real one: a sound-alike spelling on a milestone class.
     lines = ('and @someone1522 the Mark sun, knocking', 'out 100 bootcamps.')
     assert find_shoutout(cues(*lines), ['xxmarksonxx'], [100])['quote'] == 'Mark sun, knocking out 100 bootcamps.'
+    # The class's count decides, not the number said (Joel, 2026-12-22: "They just need to say the name").
+    assert find_shoutout(cues(*lines), ['xxmarksonxx'], [200])
+    assert find_shoutout(cues('the Mark sun, great work'), ['xxmarksonxx'], [101, 350])
     assert find_shoutout(cues(*lines), ['xxmarksonxx'], []) is None
-    assert find_shoutout(cues(*lines), ['xxmarksonxx'], [200]) is None
-    # 1,000 written with a comma still counts; 1000 inside 10000 doesn't.
-    assert find_shoutout(cues('the Mark sun with 1,000 rides'), ['xxmarksonxx'], [1000])
-    assert find_shoutout(cues('the Mark sun with 10000 rides'), ['xxmarksonxx'], [1000]) is None
+    assert find_shoutout(cues(*lines), ['xxmarksonxx'], [101]) is None
+    # A roll call: the number comes after the names, three cues on (a real 400th ride).
+    roll = ('SeeHaileySpin, EricMC77, KimAnn,', 'ThatYoungBeach, XXMarkSunX,', 'Schroradio--', '400.')
+    assert find_shoutout(cues(*roll), ['xxmarksonxx'], [400])['quote'].startswith('XXMarkSunX')
+    # Too few letters said: "Bill" on a 500th isn't `bmill2468` (shaped like a real class).
+    assert find_shoutout(cues('Penny in studio.', 'Bill, Ryan.', 'Rick, I like what I am seeing.'), ['bmill2468'], [500]) is None
+
+
+@pytest.mark.parametrize(
+    ('count', 'expected'),
+    [(1, True), (10, True), (25, True), (50, True), (75, True), (100, True), (150, True), (400, True), (1000, True)]
+    + [(0, False), (2, False), (60, False), (125, False), (1025, False), (50.0, False), (True, False), (None, False)],
+)
+def test_milestone_numbers(count, expected):
+    assert is_milestone(count) is expected
 
 
 @pytest.mark.parametrize(

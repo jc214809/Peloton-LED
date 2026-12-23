@@ -24,18 +24,40 @@ def _usernames_field(name, label, value):
         name,
         label,
         _input(name, _names(value), extra=' autocomplete="off" spellcheck="false" placeholder="None"'),
-        'Usernames you had before, separated by commas. Your current one is always matched.',
+        'Usernames you had before, separated by commas. Your current one is always matched. Adding one makes the '
+        'board look back through your past milestone and birthday live classes for it.',
     )
 
 
+def _plural(count, noun, plural=None):
+    return f'{count} {noun if count == 1 else plural or noun + "s"}'
+
+
+def lookback_line(state, zone):
+    """Where the look-back through past live classes is, in a sentence (peloton/dashboard_lookback.py)."""
+    if not isinstance(state, dict):
+        return 'Looks back through past milestone and birthday live classes once the board has your whole history.'
+    classes, failed = state.get('classes'), len(state.get('failed') or [])
+    if state.get('finished_at') is not None:
+        when_done = escape(_at(state['finished_at'], zone))
+        kinds = _plural(classes or 0, 'milestone or birthday class', 'milestone or birthday classes')
+        line = f'Looked back {when_done}: {kinds}, {_plural(state.get("found") or 0, "shoutout")} found'
+        return line + (f'; {failed} couldn&rsquo;t be read (tried again when the display restarts).' if failed else '.')
+    if classes is None:
+        return 'Looking back: reading your workout history.'
+    done = len(state.get('checked') or []) + failed
+    return f'Looking back: {min(done, classes)} of {_plural(classes, "class", "classes")} checked, one at a time.'
+
+
 def _found(rider, zone):
-    """One rider's shoutouts: the count, then one row each, newest first."""
+    """One rider's shoutouts: the count, where the look-back is, then one row each, newest first."""
     found = rider['shoutouts']
     count = len(found)
     head = f'<dt>{escape(rider["name"])}</dt><dd>'
+    lookback = f'<p class="hint">{lookback_line(rider.get("lookback"), zone)}</p>'
     if not found:
-        return head + '<span class="hint">None yet.</span></dd>'
-    head += _pill('ok', f'{count} shoutout' + ('' if count == 1 else 's'))
+        return head + f'<span class="hint">None yet.</span>{lookback}</dd>'
+    head += _pill('ok', _plural(count, 'shoutout')) + lookback
     rows = ''.join(
         f'<li><strong>{escape(s.get("instructor") or "An instructor")}</strong> &middot; {escape(s.get("title") or "a live class")}'
         f' <span class="hint">&middot; {escape(_at(s["at"], zone))} &middot; at {_time_in_class(s["offset"])}</span>'
@@ -68,7 +90,8 @@ def shoutouts_card(config, display, found=None, zone=None):
         'shoutouts',
         'Shoutouts',
         'When an instructor calls you out in a class you took live, the board shows what they said after that '
-        'workout. It reads the class captions once the replay is up, a few hours after the class.',
+        'workout. It reads the class captions once the replay is up, a few hours after the class, and looks back once '
+        'through your past live classes that were a milestone or on your birthday.',
         body,
         'megaphone',
     )

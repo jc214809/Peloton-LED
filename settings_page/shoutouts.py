@@ -13,14 +13,15 @@ from settings_page.history import cache_paths
 
 log = logging.getLogger(__name__)
 
-_read = {}  # path -> ((mtime_ns, size), shoutouts)
+_read = {}  # path -> ((mtime_ns, size), (shoutouts, look-back state))
 
 
 def _shoutouts(path):
+    """(shoutouts newest first, the look-back's state or None) from a rider's cache."""
     try:
         stat = path.stat()
     except OSError:
-        return []  # no cache yet (a new board) or unreadable: nothing found yet either way
+        return [], None  # no cache yet (a new board) or unreadable: nothing found yet either way
     stamp = (stat.st_mtime_ns, stat.st_size)
     cached = _read.get(path)
     if cached and cached[0] == stamp:
@@ -29,14 +30,20 @@ def _shoutouts(path):
     if snapshot is None:
         log.warning('Could not read the shoutouts in %s', path)
     found = sorted((snapshot or {}).get('shoutouts') or [], key=lambda s: s['at'], reverse=True)
-    _read[path] = (stamp, found)
-    return found
+    result = (found, (snapshot or {}).get('shoutout_lookback'))
+    _read[path] = (stamp, result)
+    return result
 
 
 def rider_shoutouts(config, config_dir, default_token):
-    """[{'name', 'shoutouts'}] per rider, newest first: each a shoutout as the cache keeps it (`at`, `instructor`,
-    `title`, `offset`, `quote`, `name_words`, ...)."""
-    return [{'name': name, 'shoutouts': _shoutouts(Path(cache))} for name, cache in cache_paths(config, config_dir, default_token)]
+    """[{'name', 'shoutouts', 'lookback'}] per rider: shoutouts newest first, each as the cache keeps it (`at`,
+    `instructor`, `title`, `offset`, `quote`, `name_words`, ...); lookback the look-back's state
+    (peloton/dashboard_lookback.py: `classes`, `checked`, `failed`, `found`, `finished_at`), None before it starts."""
+    riders = []
+    for name, cache in cache_paths(config, config_dir, default_token):
+        found, lookback = _shoutouts(Path(cache))
+        riders.append({'name': name, 'shoutouts': found, 'lookback': lookback})
+    return riders
 
 
 def for_page(config, config_dir, default_token):
