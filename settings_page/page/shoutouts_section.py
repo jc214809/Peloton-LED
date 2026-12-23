@@ -3,6 +3,8 @@
 from html import escape
 
 from peloton.config import DEFAULTS
+from peloton.selection import normalize_discipline
+from peloton.workouts.insight_lines import ordinal
 from settings_page.form import riders
 from settings_page.page.widgets import _at, _field, _input, _number, _pill, _section
 
@@ -49,22 +51,46 @@ def lookback_line(state, zone):
     return f'Looking back: {min(done, classes)} of {_plural(classes, "class", "classes")} checked, one at a time.'
 
 
+# What a milestone counts, by discipline (the rest are named: 100th Tread Boot Camp, 500th Strength).
+_NOUNS = {'cycling': 'Ride', 'running': 'Run', 'walking': 'Walk', 'rowing': 'Row'}
+
+
+def occasion_labels(shoutout):
+    """What the class was for the rider, one pill each (Joel, 2026-12-22): '100th Tread Boot Camp', 'Birthday';
+    [] for neither, or an entry saved before this was kept."""
+    milestone = shoutout.get('milestone')
+    labels = []
+    if isinstance(milestone, int) and not isinstance(milestone, bool) and milestone > 0:
+        key = normalize_discipline(shoutout.get('discipline') or '')
+        noun = _NOUNS.get(key) or (key.replace('_', ' ').title().replace('Bootcamp', 'Boot Camp') if key else 'Class')
+        labels.append(f'{ordinal(milestone).lower()} {noun}')
+    if shoutout.get('birthday') is True:
+        labels.append('Birthday')
+    return labels
+
+
+def _occasion(shoutout):
+    return ''.join(f' {_pill("ok", label)}' for label in occasion_labels(shoutout))
+
+
 def _found(rider, zone):
     """One rider's shoutouts: the count, where the look-back is, then one row each, newest first."""
     found = rider['shoutouts']
     count = len(found)
-    head = f'<dt>{escape(rider["name"])}</dt><dd>'
-    lookback = f'<p class="hint">{lookback_line(rider.get("lookback"), zone)}</p>'
+    name = escape(rider['name'])
+    lookback = f'<p class="hint whole">{lookback_line(rider.get("lookback"), zone)}</p>'
     if not found:
-        return head + f'<span class="hint">None yet.</span>{lookback}</dd>'
-    head += _pill('ok', _plural(count, 'shoutout')) + lookback
+        return f'<dt>{name}</dt><dd><span class="hint">None yet.</span>{lookback}</dd>'
+    # The count beside the name, so it stays on the name's line when the list stacks on a phone.
+    head = f'<dt class="with-pill">{name} {_pill("ok", _plural(count, "shoutout"))}</dt><dd>{lookback}'
     rows = ''.join(
         f'<li><strong>{escape(s.get("instructor") or "An instructor")}</strong> &middot; {escape(s.get("title") or "a live class")}'
         f' <span class="hint">&middot; {escape(_at(s["at"], zone))} &middot; at {_time_in_class(s["offset"])}</span>'
+        f'{_occasion(s)}'
         f'<blockquote>{escape(s["quote"])}</blockquote></li>'
         for s in found
     )
-    return head + f'<ul class="shoutouts">{rows}</ul></dd>'
+    return head + f'<ul class="shoutouts whole">{rows}</ul></dd>'
 
 
 def shoutouts_card(config, display, found=None, zone=None):

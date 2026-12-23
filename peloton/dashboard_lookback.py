@@ -27,6 +27,7 @@ from .dashboard_shoutouts import (
     _milestones,
     _reason,
     _Settled,
+    occasion,
     shoutout_entry,
 )
 from .feeds.shoutouts import find_shoutout, is_milestone, live_class, on_birthday, parse_cues
@@ -101,10 +102,12 @@ class LookbackMixin:
                 self._data['shoutout_lookback'] = state
                 logger.info('Shoutout look-back starting for %s', self.cache_path.name)
             elif state.get('finished_at') is not None:
-                if not state.get('failed') or self._lookback_retried_failed:
+                retry = bool(state.get('failed')) and not self._lookback_retried_failed
+                if not retry and not _unknown_occasions(self._data):
                     return
-                state = {**state, 'failed': [], 'finished_at': None}
-                self._data['shoutout_lookback'] = state
+                if retry:
+                    state = {**state, 'failed': [], 'finished_at': None}
+                    self._data['shoutout_lookback'] = state
             self._lookback_retried_failed = True
         self._lookback_thread = threading.Thread(
             target=self._look_back, args=(client, me, handles, count_totals), name='peloton-shoutout-lookback', daemon=True
@@ -124,6 +127,7 @@ class LookbackMixin:
             self._lookback_resume_at = time.monotonic() + SHOUTOUT_RETRY_SECONDS
             return
         tz = self.config.get('timezone') or (me or {}).get('timezone')
+        self._fill_occasions(rows, count_totals, tz)
         classes = lookback_classes(rows, count_totals, self._birth_month_day, tz, time.time())
         del rows
         self._update_lookback(classes=len(classes))
@@ -146,6 +150,29 @@ class LookbackMixin:
             'Shoutout look-back finished: %d classes, %d shoutouts, %d left out', state['classes'], state['found'], len(state['failed'])
         )
 
+    def _fill_occasions(self, rows, count_totals, tz):
+        """Give each shoutout saved before `milestone` and `birthday` were kept what its class was (from the walked
+        history: no stream); one whose workout isn't there gets neither a milestone nor a birthday."""
+        with self._lock:
+            wanted = {s['workout_id'] for s in self._data.get('shoutouts') or [] if 'birthday' not in s}
+        if not wanted:
+            return
+        slim = [_slim(row) for row in rows if isinstance(row, dict)]
+        found = {}
+        for row in rows:
+            live = live_class(row)
+            if live is not None and live['workout_id'] in wanted:
+                found[live['workout_id']] = occasion(
+                    _milestones(live, slim, count_totals), on_birthday(live['start'], self._birth_month_day, tz)
+                )
+        with self._lock:
+            self._data['shoutouts'] = [
+                {**s, **found.get(s['workout_id'], occasion((), False))} if s['workout_id'] in wanted else s
+                for s in self._data.get('shoutouts') or []
+            ]
+        logger.info('Shoutout look-back: filled in what %d earlier shoutouts were for', len(wanted))
+        self._update_lookback()
+
     def _look_back_at(self, client, live, handles, milestones, birthday):
         """Check one class. False when it failed in a way that may pass later (the run pauses)."""
         identity = live['workout_id']
@@ -166,7 +193,7 @@ class LookbackMixin:
             if tries >= LOOKBACK_TRIES:
                 self._update_lookback(failed=identity)
             return False
-        entry = shoutout_entry(live, find_shoutout(cues, handles, milestones, birthday))
+        entry = shoutout_entry(live, find_shoutout(cues, handles, milestones, birthday), milestones, birthday)
         logger.info('Shoutout look-back for %s: %s', identity[:8], 'called out' if entry else 'not called out')
         self._update_lookback(checked=identity, entry=entry)
         return True
@@ -193,3 +220,8 @@ class LookbackMixin:
             self._persist_snapshot()
         except (OSError, TypeError, ValueError) as exc:
             logger.warning('Could not persist the shoutout look-back (%s)', type(exc).__name__)
+
+
+def _unknown_occasions(data):
+    """Whether any shoutout was saved before what its class was for (`milestone`, `birthday`) was kept."""
+    return any('birthday' not in s for s in data.get('shoutouts') or [] if isinstance(s, dict))

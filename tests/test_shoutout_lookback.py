@@ -92,7 +92,7 @@ def test_a_lookback_streams_each_class_once_and_keeps_what_it_finds_off_the_card
     look = data['shoutout_lookback']
     assert look['handles'] == ['kray4567'] and look['classes'] == 2 and look['found'] == 2 and look['failed'] == []
     assert look['checked'] == ['w-50', 'w-bday'] and look['finished_at'] is not None
-    assert [s['workout_id'] for s in data['shoutouts']] == ['w-50', 'w-bday']
+    assert [(s['workout_id'], s['milestone'], s['birthday']) for s in data['shoutouts']] == [('w-50', 50, False), ('w-bday', None, True)]
     # Found while looking back: on the settings page's list, never the board's card.
     assert data['shoutout_shown_at'] == {'w-50': START, 'w-bday': START + DAY}
     assert due_shoutouts(data, {}, time.time()) == []
@@ -232,3 +232,31 @@ def test_a_failed_save_is_only_logged(dashboard, monkeypatch, caplog):
     client = client_with(history())
     run(dashboard, client)
     assert 'Could not persist the shoutout look-back (OSError)' in caplog.text and state(dashboard)['found'] == 1
+
+
+def test_shoutouts_saved_before_are_told_what_their_class_was_without_a_stream(dashboard):
+    old = {'at': START, 'quote': 'q', 'offset': 1, 'name_words': 1}
+    dashboard._publish(
+        shoutouts=[{**old, 'workout_id': 'w-50'}, {**old, 'workout_id': 'w-bday'}, {**old, 'workout_id': 'w-gone'}],
+        shoutout_lookback={
+            'handles': ['kray4567'],
+            'classes': 2,
+            'checked': ['w-50', 'w-bday'],
+            'failed': [],
+            'found': 2,
+            'finished_at': 5.0,
+        },
+    )
+    dashboard._lookback_retried_failed = True
+    dashboard._birth_month_day = BIRTHDAY
+    client = client_with(history())
+    run(dashboard, client)  # finished, but some shoutouts don't say what their class was: one walk, no stream
+    assert streamed(client) == 0 and client.iter_workout_pages.call_count == 1
+    assert [(s['workout_id'], s['milestone'], s['birthday']) for s in dashboard.snapshot()['shoutouts']] == [
+        ('w-50', 50, False),
+        ('w-bday', None, True),
+        ('w-gone', None, False),  # not in the history: neither
+    ]
+    assert load_snapshot(dashboard.cache_path)['shoutouts'][0]['milestone'] == 50
+    run(dashboard, client)  # all told: nothing more
+    assert client.iter_workout_pages.call_count == 1

@@ -278,6 +278,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 20px; margin: 0;
   padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); font-size: 14px; }
 .facts dt { color: var(--text-3); font-weight: 600; }
+.facts dt.with-pill { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .card-body > .facts { margin-top: 12px; }
 .facts dd { margin: 0; display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; }
 .facts .hint { margin: 0; }

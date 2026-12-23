@@ -400,6 +400,13 @@ def test_an_entry_without_the_optional_text_is_still_valid():
     assert valid_shoutout({k: v for k, v in ENTRY.items() if k not in ('instructor', 'title', 'discipline', 'handle')})
 
 
+def test_what_the_class_was_is_checked_when_saved():
+    assert valid_shoutout({**ENTRY, 'milestone': 400, 'birthday': True})
+    assert valid_shoutout({**ENTRY, 'milestone': None, 'birthday': False})
+    for damage in ({'milestone': 401}, {'milestone': '400'}, {'milestone': True}, {'birthday': 'yes'}, {'birthday': None}):
+        assert not valid_shoutout({**ENTRY, **damage}), damage
+
+
 # ---- the card ------------------------------------------------------------------------------------------------------
 
 
