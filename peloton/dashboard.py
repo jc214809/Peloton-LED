@@ -337,7 +337,9 @@ class Dashboard(FetchMixin, InsightMixin, HistoryMixin, CelebrationMixin, Lanebr
         with self._lock:
             me = self._data.get('me') or {}
         if not me.get('id') or self._profile_checked_at is None or time.monotonic() - self._profile_checked_at >= PROFILE_REFRESH_SECONDS:
-            me = slim_profile(client.get_me())
+            raw = client.get_me()
+            self._note_birthday(raw)
+            me = slim_profile(raw)
             self._profile_checked_at = time.monotonic()
         return me
 

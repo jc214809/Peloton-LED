@@ -11,7 +11,7 @@ never one orphan word). The 5x8 font's period is a plus sign, so a period in the
 state: a shoutout from the snapshot (peloton.feeds.shoutouts.find_shoutout plus the class's details).
 """
 
-from typing import Any
+from typing import Any, NamedTuple
 
 from display.display import get_text_width, loaded_fonts
 from driver import graphics
@@ -25,8 +25,9 @@ _WHITE = (255, 255, 255)
 _GREY = (150, 150, 170)
 _DIM = (70, 70, 90)
 
-# The card holds this long, then each quote page this long (Jen's 50 bootcamps: 11 s on 64x64, 15 s on 64x32).
-CARD_SECONDS = 3.0
+# The card holds this long (its words show from INTRO_SECONDS), then each quote page this long (Jen's 50 bootcamps:
+# 13 s on both heights).
+CARD_SECONDS = 5.0
 QUOTE_PAGE_SECONDS = 4.0
 
 # Flat-facet megaphones: '#' body, '+' handle, '~' sound lines. 18 px on 64 rows, 14 px on 32.
@@ -62,19 +63,44 @@ QUOTE_MARK = ('##.##', '##.##', '.#..#', '#..#.')
 # 64 rows: the megaphone's resting place and the card's baselines; the quote's first baseline and the signature's.
 _TALL_MEGA_LEFT, _TALL_MEGA_TOP = (64 - len(MEGAPHONE[0])) // 2, 8
 _TALL_WHO, _TALL_SHOUTED, _TALL_OUT, _TALL_AT = 33, 45, 54, 62
-_TALL_QUOTE_TOP, _TALL_SIGN = 14, 62
+_TALL_SIGN = 62
 # 32 rows: the megaphone on the left, centred on the rows; the lines in the columns past it.
 _SHORT_MEGA_LEFT, _SHORT_MEGA_TOP = 1, (32 - len(MEGAPHONE_SMALL)) // 2
 _SHORT_TEXT_LEFT = 17
 _SHORT_WHO, _SHORT_SHOUTED, _SHORT_OUT, _SHORT_AT = 7, 14, 21, 30
-_SHORT_QUOTE_TOP, _SHORT_SIGN = 6, 31
-# Room for a line of the quote, and the fonts' fixed advances (5x8 on 64 rows, 4x6 everywhere): monospace, so the
-# rotation can count the quote's pages without loading a font.
-_ROOM = 62
+_SHORT_SIGN = 31
+# Room for the card's instructor and the signature. The fonts' fixed advances (5x8 on 64 rows, 4x6 everywhere):
+# monospace, so the rotation can count the quote's pages without loading a font.
+_CARD_ROOM, _SIGN_ROOM = 62, 56
 _BIG_ADVANCE, _SMALL_ADVANCE = 5, 4
-# Lines a quote page holds: 64 rows in the 5x8 font, or the 4x6 when a word is too wide for it; 32 rows.
-_TALL_BIG_LINES, _TALL_SMALL_LINES, _SHORT_LINES = 5, 6, 3
-_TALL_BIG_STEP, _SMALL_STEP = 9, 7
+
+
+class Spacing(NamedTuple):
+    """How the quote sits: a line's room and left edge, the first baseline (64 rows, 32 rows), lines a page (64 rows
+    in the 5x8, in the 4x6 when a word is too wide for the 5x8, 32 rows) and the line steps (5x8, 4x6)."""
+
+    room: int
+    left: int
+    tall_top: int
+    short_top: int
+    tall_big_lines: int
+    tall_small_lines: int
+    short_lines: int
+    big_step: int
+    small_step: int
+
+
+# Two blank rows between lines and a 1 px margin, unless that takes more than ROOMY_MOST_PAGES pages: then one blank
+# row and the full width (Joel, 2026-12-22: tighten only when needed, so most quotes take two pages at most).
+ROOMY = Spacing(62, 1, 14, 6, 5, 6, 3, 9, 7)
+TIGHT = Spacing(64, 0, 13, 5, 6, 7, 4, 8, 6)
+ROOMY_MOST_PAGES = 2
+
+
+class QuoteLayout(NamedTuple):
+    big: bool
+    pages: list
+    spacing: Spacing
 
 
 def time_in_class(seconds) -> str:
@@ -115,13 +141,19 @@ def split_pages(lines, most) -> list[list]:
     return pages
 
 
-def quote_layout(entry, height) -> tuple[bool, list[list[list[tuple[str, bool]]]]]:
-    """(big font, pages of lines) for the quote: on 64 rows the 5x8 font unless a word is too wide for it."""
+def _layout(words, height, spacing) -> QuoteLayout:
+    big = height >= 64 and all(len(word) * _BIG_ADVANCE <= spacing.room for word, _ in words)
+    per_line = spacing.room // (_BIG_ADVANCE if big else _SMALL_ADVANCE)
+    most = (spacing.tall_big_lines if big else spacing.tall_small_lines) if height >= 64 else spacing.short_lines
+    return QuoteLayout(big, split_pages(_wrap(words, per_line), most), spacing)
+
+
+def quote_layout(entry, height) -> QuoteLayout:
+    """(big font, pages of lines, spacing) for the quote: on 64 rows the 5x8 font unless a word is too wide for it;
+    ROOMY spacing, or TIGHT when ROOMY takes more than ROOMY_MOST_PAGES pages."""
     words = _words(entry)
-    big = height >= 64 and all(len(word) * _BIG_ADVANCE <= _ROOM for word, _ in words)
-    per_line = _ROOM // (_BIG_ADVANCE if big else _SMALL_ADVANCE)
-    most = (_TALL_BIG_LINES if big else _TALL_SMALL_LINES) if height >= 64 else _SHORT_LINES
-    return big, split_pages(_wrap(words, per_line), most)
+    roomy = _layout(words, height, ROOMY)
+    return roomy if len(roomy.pages) <= ROOMY_MOST_PAGES else _layout(words, height, TIGHT)
 
 
 def shoutout_page_seconds(entry, height) -> float:
@@ -191,9 +223,9 @@ class ShoutoutScreen(Screen):
         if self.elapsed < CARD_SECONDS:
             self._card(matrix, state)
             return True
-        big, pages = quote_layout(state, matrix.height)
-        index = min(int((self.elapsed - CARD_SECONDS) // QUOTE_PAGE_SECONDS), len(pages) - 1)
-        self._quote(matrix, state, big, pages[index])
+        layout = quote_layout(state, matrix.height)
+        index = min(int((self.elapsed - CARD_SECONDS) // QUOTE_PAGE_SECONDS), len(layout.pages) - 1)
+        self._quote(matrix, state, layout, layout.pages[index])
         return True
 
     def _card(self, matrix, entry) -> None:
@@ -209,8 +241,8 @@ class ShoutoutScreen(Screen):
         name = entry.get('instructor', '')
         if tall:
             if name:
-                who = _who(name, titles, _ROOM)
-                font = titles if get_text_width(titles, who) <= _ROOM else info
+                who = _who(name, titles, _CARD_ROOM)
+                font = titles if get_text_width(titles, who) <= _CARD_ROOM else info
                 _centred(matrix, font, _TALL_WHO, _GOLD, who)
             _centred(matrix, titles, _TALL_SHOUTED, _WHITE, 'SHOUTED')
             _centred(matrix, titles, _TALL_OUT, _WHITE, 'YOU OUT')
@@ -223,17 +255,17 @@ class ShoutoutScreen(Screen):
         _centred(matrix, titles, _SHORT_OUT, _WHITE, 'YOU OUT', _SHORT_TEXT_LEFT)
         _centred(matrix, info, _SHORT_AT, _GREY, at, _SHORT_TEXT_LEFT)
 
-    def _quote(self, matrix, entry, big, lines) -> None:
-        tall = matrix.height >= 64
-        font = loaded_fonts['titles'] if big else loaded_fonts['info']
-        step = _TALL_BIG_STEP if big else _SMALL_STEP
+    def _quote(self, matrix, entry, layout, lines) -> None:
+        tall, spacing = matrix.height >= 64, layout.spacing
+        font = loaded_fonts['titles'] if layout.big else loaded_fonts['info']
+        step = spacing.big_step if layout.big else spacing.small_step
         if tall:
             _art(matrix, QUOTE_MARK, 1, 1, {'#': _DIM})
-        y = _TALL_QUOTE_TOP if tall else _SHORT_QUOTE_TOP
+        y = spacing.tall_top if tall else spacing.short_top
         space = get_text_width(font, ' ')
         for line in lines:
             width = sum(get_text_width(font, word) for word, _ in line) + space * (len(line) - 1)
-            x = 1 + (_ROOM - width) // 2
+            x = spacing.left + (spacing.room - width) // 2
             for word, gold in line:
                 _draw_word(matrix, font, x, y, _GOLD if gold else _WHITE, word)
                 x += get_text_width(font, word) + space
@@ -241,5 +273,5 @@ class ShoutoutScreen(Screen):
         name = entry.get('instructor', '')
         if name:
             sign_font = loaded_fonts['titles']
-            signature = '- ' + _who(name, sign_font, _ROOM - 6)
+            signature = '- ' + _who(name, sign_font, _SIGN_ROOM)
             _draw(matrix, sign_font, 63 - get_text_width(sign_font, signature), _TALL_SIGN if tall else _SHORT_SIGN, _GOLD, signature)

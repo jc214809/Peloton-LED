@@ -10,8 +10,10 @@ published API, so it can change without notice.
 """
 
 import re
+from datetime import UTC, date, datetime
 from difflib import SequenceMatcher
 from urllib.parse import urljoin
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 # A workout is "taken live" when it started this long before to this long after the class's scheduled start.
 LIVE_EARLY_SECONDS = 15 * 60
@@ -35,6 +37,9 @@ DIGITS_RATIO = 0.5
 # Hours a card shows from its first showing when display.shoutout_hours isn't set (Joel, 2026-12-22: "default of 48
 # hours... because it doesn't happen very often"); peloton.config.DEFAULTS holds the same.
 SHOUTOUT_HOURS_DEFAULT = 48
+# A near spelling also counts beside a birthday word in a live class on the rider's birthday (Joel, 2026-12-22:
+# birthday shoutouts too, but only on your birthday: "birthday" is said in 30 of the 41 real classes).
+_BIRTHDAY = re.compile(r'\b(?:birthdays?|bdays?|b-days?)\b', re.IGNORECASE)
 # How many words a spelled-out name can span ("K Ray", "the Mark sun").
 MAX_NAME_WORDS = 3
 # How many tokens after the letters the digits may take ("76, 90" is two).
@@ -181,6 +186,46 @@ class _Handle:
         return self._scores[chunk]
 
 
+def birth_month_day(value) -> tuple[int, int] | None:
+    """(month, day) of a profile's `birthday` (epoch seconds or milliseconds, or an ISO date); None for anything
+    else. Peloton sends seconds at midnight UTC (both riders' profiles, 2026-12-22), so the UTC date is the birthday.
+    Only these two are kept: never the year, never the snapshot."""
+    try:
+        if _number(value):
+            born = datetime.fromtimestamp(value / 1000 if abs(value) >= 1e11 else value, UTC).date()
+        elif isinstance(value, str) and value.strip():
+            born = date.fromisoformat(value.strip()[:10])
+        else:
+            return None
+    except (ValueError, OverflowError, OSError):
+        return None
+    return born.month, born.day
+
+
+def on_birthday(start, month_day, tz=None) -> bool:
+    """Whether a class starting at `start` (epoch seconds) is on the rider's birthday, by the date in their zone (UTC
+    when it's unknown). 29 February is the 28th off leap years."""
+    if not (_number(start) and isinstance(month_day, tuple) and len(month_day) == 2):
+        return False
+    try:
+        zone = ZoneInfo(tz) if isinstance(tz, str) and tz else UTC
+    except (ZoneInfoNotFoundError, ValueError):
+        zone = UTC
+    try:
+        day = datetime.fromtimestamp(start, zone).date()
+    except (ValueError, OverflowError, OSError):
+        return False
+    month, birth_day = month_day
+    try:
+        return day == date(day.year, month, birth_day)
+    except (ValueError, TypeError):
+        return (month, birth_day) == (2, 29) and day == date(day.year, 2, 28)
+
+
+def _birthday_near(cues, index) -> bool:
+    return any(_BIRTHDAY.search(text) for _, text in cues[max(0, index - 1) : index + 2])
+
+
 def _milestone_near(cues, index, milestones) -> bool:
     nearby = ' '.join(text for _, text in cues[index : index + 2]).replace(',', '')
     return any(re.search(rf'(?<!\d){int(m)}(?!\d)', nearby) for m in milestones if _number(m) and m > 0)
@@ -214,7 +259,7 @@ def _closest_letters(words, i, handle) -> tuple[float, int]:
     return best, span
 
 
-def _match_at(words, i, handle, cues, milestones) -> int:
+def _match_at(words, i, handle, cue_counts) -> int:
     """How many words from i are the rider's name (0: none)."""
     token, letters, core, digits = words[i][0], handle.letters, handle.core, handle.digits
     # `@handle` exactly; the handle as a bare word only with its digits (a bare `jill` is just someone's name).
@@ -230,26 +275,31 @@ def _match_at(words, i, handle, cues, milestones) -> int:
         if taken:
             return span + taken
     spelled = best == 1.0 and len(letters) >= SPELLED_MIN_LETTERS
-    near = best >= NEAR_RATIO and len(core) >= NEAR_MIN_LETTERS and _milestone_near(cues, words[i][1], milestones)
+    near = best >= NEAR_RATIO and len(core) >= NEAR_MIN_LETTERS and cue_counts(words[i][1])
     return span if spelled or near else 0
 
 
-def find_shoutout(cues, handles, milestones=()) -> dict | None:
+def find_shoutout(cues, handles, milestones=(), birthday=False) -> dict | None:
     """The first place the captions call out any of the rider's handles, as {'offset' (second in class), 'quote'
     (from the name through the next cue), 'name_words' (the quote's first words that are the name), 'handle'}.
 
     Matches (ROADMAP 38, 42 real caption files): an exact `@handle`; the whole handle spelled out (8+ letters);
     the handle's digits in any grouping right after a word close to its letters with the same first letter
     (`Kary, 4, 567`); a near spelling (ratio 0.8+, 5+ letters) only when one of `milestones` (the class's milestone
-    number) is in that cue or the next. A misspelled shoutout in a class with no milestone is missed on purpose:
-    without that rule another member's first name matched a handle that starts the same way."""
+    number) is in that cue or the next, or, with `birthday` (the class is on the rider's birthday, `on_birthday`), a
+    birthday word is in that cue or the ones either side. A misspelled shoutout in any other class is missed on
+    purpose: without that rule another member's first name matched a handle that starts the same way."""
+
+    def cue_counts(index):
+        return _milestone_near(cues, index, milestones) or (birthday and _birthday_near(cues, index))
+
     handles = [_Handle(h) for h in dict.fromkeys(h.strip() for h in handles or () if isinstance(h, str)) if h]
     words = [(_token(word), index) for index, (_, text) in enumerate(cues) for word in text.split()]
     for i in range(len(words)):
         if not words[i][0]:
             continue
         for handle in handles:
-            count = _match_at(words, i, handle, cues, milestones)
+            count = _match_at(words, i, handle, cue_counts)
             if count:
                 return _quote(cues, words, i, count, handle.handle)
     return None

@@ -138,6 +138,31 @@ def test_a_near_spelling_counts_on_a_milestone_class(dashboard):
     assert dashboard.snapshot()['shoutouts'][0]['quote'].startswith('Mark sun')
 
 
+def test_a_near_spelling_counts_on_the_riders_birthday(dashboard):
+    files = {'https://cdn.example/classes/x/subs/seg-0.vtt': vtt((886, 'Happy birthday, the Mark sun!'))}
+    me = {'id': 'u1', 'username': 'XXMarkSonXX'}
+    dashboard._note_birthday({'birthday': 11 * 86400})  # 12 January, the class's day (1_000_000 s)
+    check(dashboard, captions_client(files=files), me=me)
+    assert dashboard.snapshot()['shoutouts'][0]['quote'].startswith('Mark sun')
+
+
+def test_a_near_spelling_beside_a_birthday_is_missed_on_another_day(dashboard):
+    files = {'https://cdn.example/classes/x/subs/seg-0.vtt': vtt((886, 'Happy birthday, the Mark sun!'))}
+    dashboard._note_birthday({'birthday': 200 * 86400})
+    check(dashboard, captions_client(files=files), me={'id': 'u1', 'username': 'XXMarkSonXX'})
+    assert dashboard.snapshot()['shoutout_checked'] == ['w-live'] and 'shoutouts' not in dashboard.snapshot()
+
+
+def test_the_profiles_birthday_is_kept_as_month_and_day_and_never_saved(tmp_path):
+    dashboard, client, _ = setup_dashboard(tmp_path, {'cache_path': str(tmp_path / 'cache.json')})
+    client.get_me.return_value = {**client.get_me.return_value, 'birthday': 489_283_200}  # 1985-07-04
+    dashboard.refresh()
+    assert dashboard._birth_month_day == (7, 4)
+    assert 'birthday' not in dashboard.snapshot()['me'] and '489283200' not in (tmp_path / 'cache.json').read_text()
+    dashboard._note_birthday('not a profile')
+    assert dashboard._birth_month_day is None
+
+
 def test_the_milestone_is_the_count_then_on_both_counts():
     live = {'discipline': 'bike_bootcamp', 'start': 100}
     rows = [
