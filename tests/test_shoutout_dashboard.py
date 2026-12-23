@@ -63,6 +63,8 @@ def test_a_called_out_rider_gets_a_saved_shoutout_and_the_stream_is_closed(dashb
             'quote': "@kray4567, holy hip-hop, 50 bootcamps, y'all. Congrats on that milestone.",
             'name_words': 1,
             'handle': 'kray4567',
+            'milestone': None,  # no counts given
+            'birthday': False,
         }
     ]
     assert data['shoutout_checked'] == ['w-live']
@@ -135,7 +137,9 @@ def test_a_near_spelling_counts_on_a_milestone_class(dashboard):
     totals = {'overall': {'Bike Bootcamp': 51}, 'peloton': {'Bike Bootcamp': 50}}
     rows = [workout(id='newer', start=1_100_000), workout()]
     check(dashboard, client, rows, totals, me={'id': 'u1', 'username': 'XXMarkSonXX'})
-    assert dashboard.snapshot()['shoutouts'][0]['quote'].startswith('Mark sun')
+    found = dashboard.snapshot()['shoutouts'][0]
+    assert found['quote'].startswith('Mark sun')
+    assert (found['milestone'], found['birthday']) == (50, False)  # 49 on the other count isn't a milestone
 
 
 def test_a_near_spelling_counts_on_the_riders_birthday(dashboard):
@@ -143,7 +147,8 @@ def test_a_near_spelling_counts_on_the_riders_birthday(dashboard):
     me = {'id': 'u1', 'username': 'XXMarkSonXX'}
     dashboard._note_birthday({'birthday': 11 * 86400})  # 12 January, the class's day (1_000_000 s)
     check(dashboard, captions_client(files=files), me=me)
-    assert dashboard.snapshot()['shoutouts'][0]['quote'].startswith('Mark sun')
+    found = dashboard.snapshot()['shoutouts'][0]
+    assert found['quote'].startswith('Mark sun') and (found['milestone'], found['birthday']) == (None, True)
 
 
 def test_a_near_spelling_beside_a_birthday_is_missed_on_another_day(dashboard):

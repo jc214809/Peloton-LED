@@ -8,7 +8,7 @@ from peloton.cache import save_snapshot
 from settings_page import page, shoutouts
 from settings_page.form import apply_form
 from settings_page.history import cache_paths, rows_paths
-from settings_page.page.shoutouts_section import lookback_line
+from settings_page.page.shoutouts_section import lookback_line, occasion_labels
 from tests.test_settings_form import TWO_RIDERS, _card, posted
 
 SHOUTOUT = {
@@ -87,6 +87,8 @@ def test_the_list_shows_each_riders_count_and_quotes_escaped():
     assert '50 &lt;bootcamps&gt;, y&#x27;all.' in card and '<bootcamps>' not in card
     assert 'An instructor' in card and 'a live class' in card
     assert '<dt>Jen</dt><dd><span class="hint">None yet.</span>' in card
+    # The count sits beside the name, so it stays on the name's line on a phone.
+    assert '<dt class="with-pill">Joel <span class="pill ok">2 shoutouts</span></dt>' in card
     one = _card(page.settings_page(TWO_RIDERS, shoutouts=[{'name': 'Joel', 'shoutouts': [SHOUTOUT]}]), 'shoutouts')
     assert '1 shoutout<' in one
 
@@ -149,3 +151,26 @@ def test_the_lookback_state_is_read_from_each_riders_cache(tmp_path):
     config = {'users': [{'name': 'Joel', 'cache_path': 'joel.json'}]}
     save_snapshot(tmp_path / 'joel.json', {'summaries': [], 'totals': {}, 'last_updated': 1.0, 'shoutout_lookback': LOOKBACK})
     assert shoutouts.rider_shoutouts(config, tmp_path, tmp_path / 'token')[0]['lookback'] == LOOKBACK
+
+
+def test_each_shoutout_says_what_its_class_was():
+    rows = [
+        {**SHOUTOUT, 'milestone': 400, 'discipline': 'cycling', 'birthday': False},
+        {**SHOUTOUT, 'workout_id': 'b', 'milestone': 100, 'discipline': 'circuit', 'birthday': True},
+        {**SHOUTOUT, 'workout_id': 'c', 'milestone': None, 'birthday': True},
+        {**SHOUTOUT, 'workout_id': 'd', 'milestone': None, 'birthday': False},
+    ]
+    assert [occasion_labels(s) for s in rows + [SHOUTOUT]] == [
+        ['400th Ride'],
+        ['100th Tread Boot Camp', 'Birthday'],
+        ['Birthday'],
+        [],
+        [],  # saved before this was kept
+    ]
+    assert occasion_labels({'milestone': 1, 'discipline': 'strength'}) == ['1st Strength']
+    assert occasion_labels({'milestone': 50, 'discipline': 'bike_bootcamp'}) == ['50th Bike Boot Camp']
+    assert occasion_labels({'milestone': 50, 'discipline': ''}) == ['50th Class']
+    card = _card(page.settings_page(TWO_RIDERS, shoutouts=[{'name': 'Joel', 'shoutouts': rows}]), 'shoutouts')
+    assert '<span class="pill ok">400th Ride</span>' in card
+    assert '<span class="pill ok">100th Tread Boot Camp</span> <span class="pill ok">Birthday</span>' in card
+    assert card.count('pill ok') == 1 + 4  # the count, then one per milestone and one per birthday

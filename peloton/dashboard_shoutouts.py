@@ -20,6 +20,7 @@ from .feeds.shoutouts import (
     caption_segments,
     captions_playlist,
     find_shoutout,
+    is_milestone,
     live_class,
     on_birthday,
     parse_cues,
@@ -95,7 +96,7 @@ class ShoutoutMixin:
             return
         found = find_shoutout(cues, handles, milestones, live.get('birthday', False))
         logger.info('Shoutout check for %s: %s', identity[:8], 'called out' if found else f'not called out ({len(cues)} cues)')
-        self._settle_shoutout(identity, shoutout_entry(live, found))
+        self._settle_shoutout(identity, shoutout_entry(live, found, milestones, live.get('birthday', False)))
 
     def _class_captions(self, client, ride_id):
         """The class's English captions (WebVTT), with the stream it opened closed again. Raises _Settled when the
@@ -164,8 +165,9 @@ class ShoutoutMixin:
             logger.warning('Could not persist shoutout state (%s)', type(exc).__name__)
 
 
-def shoutout_entry(live, found):
-    """What the snapshot keeps of a shoutout find_shoutout found in a live class (None: nothing found)."""
+def shoutout_entry(live, found, milestones=(), birthday=False):
+    """What the snapshot keeps of a shoutout find_shoutout found in a live class (None: nothing found), with what the
+    class was for the rider (`occasion`)."""
     if not found:
         return None
     return {
@@ -175,7 +177,14 @@ def shoutout_entry(live, found):
         'title': live['title'],
         'discipline': live['discipline'],
         **found,
+        **occasion(milestones, birthday),
     }
+
+
+def occasion(milestones, birthday):
+    """{'milestone': the class's milestone count or None, 'birthday': whether it was on the rider's birthday}, for
+    the settings page's list. An entry saved before these keys has neither (the look-back fills them in)."""
+    return {'milestone': next((m for m in milestones or () if is_milestone(m)), None), 'birthday': bool(birthday)}
 
 
 def _milestones(live, workouts, count_totals):

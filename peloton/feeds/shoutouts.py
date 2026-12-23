@@ -345,6 +345,8 @@ def valid_shoutout(entry) -> bool:
         and isinstance(entry.get('name_words'), int)
         and not isinstance(entry.get('name_words'), bool)
         and all(isinstance(entry.get(key, ''), str) for key in ('instructor', 'title', 'discipline', 'handle'))
+        and (entry.get('milestone') is None or (isinstance(entry['milestone'], int) and is_milestone(entry['milestone'])))
+        and isinstance(entry.get('birthday', False), bool)
     )
 
 
