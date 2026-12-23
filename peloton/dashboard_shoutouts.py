@@ -95,17 +95,7 @@ class ShoutoutMixin:
             return
         found = find_shoutout(cues, handles, milestones, live.get('birthday', False))
         logger.info('Shoutout check for %s: %s', identity[:8], 'called out' if found else f'not called out ({len(cues)} cues)')
-        entry = None
-        if found:
-            entry = {
-                'workout_id': identity,
-                'at': live['start'],
-                'instructor': live['instructor'],
-                'title': live['title'],
-                'discipline': live['discipline'],
-                **found,
-            }
-        self._settle_shoutout(identity, entry)
+        self._settle_shoutout(identity, shoutout_entry(live, found))
 
     def _class_captions(self, client, ride_id):
         """The class's English captions (WebVTT), with the stream it opened closed again. Raises _Settled when the
@@ -172,6 +162,20 @@ class ShoutoutMixin:
             self._persist_snapshot()
         except (OSError, TypeError, ValueError) as exc:
             logger.warning('Could not persist shoutout state (%s)', type(exc).__name__)
+
+
+def shoutout_entry(live, found):
+    """What the snapshot keeps of a shoutout find_shoutout found in a live class (None: nothing found)."""
+    if not found:
+        return None
+    return {
+        'workout_id': live['workout_id'],
+        'at': live['start'],
+        'instructor': live['instructor'],
+        'title': live['title'],
+        'discipline': live['discipline'],
+        **found,
+    }
 
 
 def _milestones(live, workouts, count_totals):
