@@ -86,9 +86,10 @@ def test_the_list_shows_each_riders_count_and_quotes_escaped():
     assert '<strong>Jess Sims</strong> &middot; 45 min Bootcamp' in card and 'at 18:32' in card and 'at 1:02:15' in card
     assert '50 &lt;bootcamps&gt;, y&#x27;all.' in card and '<bootcamps>' not in card
     assert 'An instructor' in card and 'a live class' in card
-    assert '<dt>Jen</dt><dd><span class="hint">None yet.</span>' in card
-    # The count sits beside the name, so it stays on the name's line on a phone.
-    assert '<dt class="with-pill">Joel <span class="pill ok">2 shoutouts</span></dt>' in card
+    assert '<h4>Jen</h4><p class="hint">None yet.</p>' in card
+    # Each rider heads their own stacked list, the count beside the name.
+    assert '<h4>Joel <span class="pill ok">2 shoutouts</span></h4>' in card
+    assert '<dt' not in card.split('Shoutouts so far')[1]
     one = _card(page.settings_page(TWO_RIDERS, shoutouts=[{'name': 'Joel', 'shoutouts': [SHOUTOUT]}]), 'shoutouts')
     assert '1 shoutout<' in one
 

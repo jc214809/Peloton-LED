@@ -74,23 +74,21 @@ def _occasion(shoutout):
 
 
 def _found(rider, zone):
-    """One rider's shoutouts: the count, where the look-back is, then one row each, newest first."""
+    """One rider's shoutouts, stacked so the name heads its own list (Joel, 2026-12-23: the side-by-side grid
+    floated the name mid-list): the name and count, where the look-back is, then one card each, newest first."""
     found = rider['shoutouts']
-    count = len(found)
-    name = escape(rider['name'])
-    lookback = f'<p class="hint whole">{lookback_line(rider.get("lookback"), zone)}</p>'
+    head = escape(rider['name']) + (f' {_pill("ok", _plural(len(found), "shoutout"))}' if found else '')
+    lookback = f'<p class="hint">{lookback_line(rider.get("lookback"), zone)}</p>'
     if not found:
-        return f'<dt>{name}</dt><dd><span class="hint">None yet.</span>{lookback}</dd>'
-    # The count beside the name, so it stays on the name's line when the list stacks on a phone.
-    head = f'<dt class="with-pill">{name} {_pill("ok", _plural(count, "shoutout"))}</dt><dd>{lookback}'
+        return f'<div class="shoutout-rider"><h4>{head}</h4><p class="hint">None yet.</p>{lookback}</div>'
     rows = ''.join(
-        f'<li><strong>{escape(s.get("instructor") or "An instructor")}</strong> &middot; {escape(s.get("title") or "a live class")}'
-        f' <span class="hint">&middot; {escape(_at(s["at"], zone))} &middot; at {_time_in_class(s["offset"])}</span>'
-        f'{_occasion(s)}'
+        f'<li><div class="shoutout-head"><span><strong>{escape(s.get("instructor") or "An instructor")}</strong>'
+        f' &middot; {escape(s.get("title") or "a live class")}</span>{_occasion(s)}</div>'
+        f'<p class="hint">{escape(_at(s["at"], zone))} &middot; at {_time_in_class(s["offset"])}</p>'
         f'<blockquote>{escape(s["quote"])}</blockquote></li>'
         for s in found
     )
-    return head + f'<ul class="shoutouts whole">{rows}</ul></dd>'
+    return f'<div class="shoutout-rider"><h4>{head}</h4>{lookback}<ul class="shoutouts">{rows}</ul></div>'
 
 
 def shoutouts_card(config, display, found=None, zone=None):
@@ -111,7 +109,7 @@ def shoutouts_card(config, display, found=None, zone=None):
     else:
         body += _usernames_field('shoutout_usernames', 'Other usernames', display.get('shoutout_usernames'))
     if found is not None:
-        body += f'<h3>Shoutouts so far</h3><dl class="facts" id="shoutout-list">{"".join(_found(r, zone) for r in found)}</dl>'
+        body += f'<h3>Shoutouts so far</h3><div class="shoutout-list" id="shoutout-list">{"".join(_found(r, zone) for r in found)}</div>'
     return _section(
         'shoutouts',
         'Shoutouts',
