@@ -9,6 +9,8 @@ from display.ui.celebration_screen import INTRO_SECONDS
 from display.ui.shoutout_screen import (
     CARD_SECONDS,
     QUOTE_PAGE_SECONDS,
+    ROOMY,
+    TIGHT,
     ShoutoutScreen,
     quote_layout,
     shoutout_page_seconds,
@@ -17,12 +19,14 @@ from display.ui.shoutout_screen import (
 )
 from peloton.feeds.shoutouts import (
     QUOTE_MAX_CHARS,
+    birth_month_day,
     caption_segments,
     captions_playlist,
     due_shoutouts,
     find_shoutout,
     handle_parts,
     live_class,
+    on_birthday,
     parse_cues,
     shoutout_window_seconds,
     stream_error,
@@ -217,6 +221,67 @@ def test_the_whole_decorated_handle_spelled_out_is_the_name():
     assert found['quote'] == 'XXMarkSonXX, Schroradio--' and found['name_words'] == 1
 
 
+def test_on_the_riders_birthday_a_near_spelling_counts_beside_a_birthday_word():
+    # A sound-alike name with "birthday" in the cue before, the same one, or the next; any day else, it's missed.
+    for lines in [('Happy birthday to', 'the Mark sun, out there.'), ('the Mark sun, happy bday!',), ('the Mark sun,', 'happy B-Day.')]:
+        assert find_shoutout(cues(*lines), ['xxmarksonxx'], [], birthday=True)['quote'].startswith('Mark sun'), lines
+        assert find_shoutout(cues(*lines), ['xxmarksonxx'], []) is None
+    # Two cues before is too far, and no birthday word is no match even on the day.
+    assert find_shoutout(cues('Happy birthday.', 'Big hill now.', 'the Mark sun, out there.'), ['xxmarksonxx'], [], birthday=True) is None
+    assert find_shoutout(cues('the Mark sun, out there.'), ['xxmarksonxx'], [], birthday=True) is None
+
+
+@pytest.mark.parametrize(
+    ('value', 'expected'),
+    [
+        (489_283_200, (7, 4)),  # 1985-07-04 00:00 UTC, epoch seconds
+        (489_283_200_000, (7, 4)),  # milliseconds
+        ('1985-07-04', (7, 4)),
+        ('1985-07-04T00:00:00Z', (7, 4)),
+        (None, None),
+        (True, None),
+        ('', None),
+        ('July 4th', None),
+        (1e20, None),
+        ({'day': 4}, None),
+    ],
+)
+def test_the_birthday_keeps_only_its_month_and_day(value, expected):
+    assert birth_month_day(value) == expected
+
+
+@pytest.mark.parametrize(
+    ('when', 'month_day', 'tz', 'expected'),
+    [
+        ('2026-07-04T18:00', (7, 4), 'America/New_York', True),
+        ('2026-07-04T23:30', (7, 4), 'America/New_York', True),  # late on the day: the rider's date, not UTC's
+        ('2026-07-05T18:00', (7, 4), 'America/New_York', False),  # the day after
+        ('2026-07-03T18:00', (7, 4), 'America/New_York', False),  # the day before
+        ('2026-12-31T09:00', (12, 31), 'America/New_York', True),
+        ('2027-01-01T09:00', (12, 31), 'America/New_York', False),
+        ('2027-02-28T09:00', (2, 29), 'America/New_York', True),  # 29 February off a leap year
+        ('2028-02-28T09:00', (2, 29), 'America/New_York', False),  # a leap year has the 29th
+        ('2028-02-29T09:00', (2, 29), 'America/New_York', True),
+        ('2026-07-04T18:00', (7, 4), 'Not/AZone', True),  # an unknown zone falls back to UTC
+        ('2026-07-04T23:30', (7, 4), None, False),  # UTC: already the 5th
+        ('2026-07-04T18:00', (13, 1), 'UTC', False),
+        ('2026-07-04T18:00', None, 'UTC', False),
+        ('2026-07-04T18:00', (7,), 'UTC', False),
+    ],
+)
+def test_a_class_is_on_the_birthday_by_its_date_in_the_riders_zone(when, month_day, tz, expected):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    start = datetime.fromisoformat(when).replace(tzinfo=ZoneInfo('America/New_York')).timestamp()
+    assert on_birthday(start, month_day, tz) is expected
+
+
+@pytest.mark.parametrize('start', [None, 'soon', True, 1e20])
+def test_an_unreadable_class_start_is_never_on_the_birthday(start):
+    assert on_birthday(start, (1, 1), 'UTC') is False
+
+
 def test_a_near_spelling_needs_the_milestone_in_that_cue_or_the_next():
     # Shaped like a real one: a sound-alike spelling on a milestone class.
     lines = ('and @someone1522 the Mark sun, knocking', 'out 100 bootcamps.')
@@ -372,23 +437,47 @@ def test_pages_split_evenly_so_none_is_an_orphan(count, most, sizes):
 
 
 def test_the_card_then_each_quote_page_sets_the_page_time():
-    # The 50-bootcamps shoutout: 2 quote pages on 64 rows (11 s), 3 on 32 (15 s), as in the mock-ups.
-    assert shoutout_page_seconds(ENTRY, 64) == CARD_SECONDS + 2 * QUOTE_PAGE_SECONDS == 11
-    assert shoutout_page_seconds(ENTRY, 32) == CARD_SECONDS + 3 * QUOTE_PAGE_SECONDS == 15
+    # The 50-bootcamps shoutout: 2 quote pages on both heights (13 s; 64x32 tightens from 3).
+    assert shoutout_page_seconds(ENTRY, 64) == CARD_SECONDS + 2 * QUOTE_PAGE_SECONDS == 13
+    assert shoutout_page_seconds(ENTRY, 32) == CARD_SECONDS + 2 * QUOTE_PAGE_SECONDS == 13
     one_page = {**ENTRY, 'quote': 'Mark sun, knocking out 100 bootcamps.', 'name_words': 2}
-    assert shoutout_page_seconds(one_page, 64) == shoutout_page_seconds(one_page, 32) == 7  # shown once, not repeated
+    assert shoutout_page_seconds(one_page, 64) == shoutout_page_seconds(one_page, 32) == 9  # shown once, not repeated
     assert shoutout_page_seconds({'quote': 5}, 64) == CARD_SECONDS
 
 
+@pytest.mark.parametrize(
+    ('quote', 'height', 'spacing', 'pages'),
+    [
+        ('Mark sun, knocking out 100 bootcamps.', 32, ROOMY, 1),
+        ('K Ray, 45, 67, and Dana, 65, 200 walks with an asterisk.', 32, ROOMY, 2),  # 2 roomy pages: left alone
+        (ENTRY['quote'], 64, ROOMY, 2),
+        (ENTRY['quote'], 32, TIGHT, 2),  # 3 roomy pages: tightened to 2
+        (LARGEST['quote'][:160], 64, ROOMY, 2),  # the longest a found quote is (QUOTE_MAX_CHARS)
+        (LARGEST['quote'][:160], 32, TIGHT, 3),  # still over 2 when tight
+    ],
+)
+def test_the_quote_is_spaced_tighter_only_when_roomy_takes_more_than_two_pages(quote, height, spacing, pages):
+    layout = quote_layout({**ENTRY, 'quote': quote}, height)
+    assert layout.spacing == spacing and len(layout.pages) == pages
+
+
+@pytest.mark.parametrize('height', [64, 32])
+@pytest.mark.parametrize('entry', [ENTRY, LARGEST])
+def test_the_quote_clears_the_signature_at_either_spacing(entry, height):
+    lit = _render({**entry, 'name_words': 0}, CARD_SECONDS + 1, height)
+    words, signature = _lit(lit, (255, 255, 255)), _lit(lit, (255, 215, 0))
+    assert words and signature and max(y for _, y in words) < min(y for _, y in signature)
+
+
 def test_a_word_too_wide_for_the_big_font_takes_the_small_one_on_64_rows():
-    big, _ = quote_layout(ENTRY, 64)
-    small, _ = quote_layout({**ENTRY, 'quote': '@XXMARKSONXX2026, congrats'}, 64)
+    big = quote_layout(ENTRY, 64).big
+    small = quote_layout({**ENTRY, 'quote': '@XXMARKSONXX2026, congrats'}, 64).big
     assert big is True and small is False
     assert quote_layout(ENTRY, 32)[0] is False
 
 
 def test_a_word_longer_than_a_line_is_cut_across_lines_and_stays_gold():
-    _, pages = quote_layout({**ENTRY, 'quote': '@' + 'x' * 30 + ' hello', 'name_words': 1}, 32)
+    pages = quote_layout({**ENTRY, 'quote': '@' + 'x' * 30 + ' hello', 'name_words': 1}, 32).pages
     lines = pages[0]
     assert [word for word, _ in lines[0]] == ['@' + 'X' * 14] and all(gold for word, gold in lines[0] + lines[1])
     assert lines[2] == [('X', True), ('HELLO', False)]

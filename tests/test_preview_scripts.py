@@ -135,8 +135,8 @@ def test_frame_times_per_page_kind():
         'quote': "@kray4567, holy hip-hop, 50 bootcamps, y'all. Congrats on that first official milestone.",
         'name_words': 1,
     }
-    # the card, then a frame per quote page: 2 on 64 rows, 3 on 32
-    assert frame_times('shoutout', shoutout, 15, 4, 64) == [2.5, 4.0, 8.0] and len(frame_times('shoutout', shoutout, 15, 4, 32)) == 4
+    # the card, then a frame per quote page: 2 on both heights
+    assert frame_times('shoutout', shoutout, 15, 4, 64) == [4.5, 6.0, 10.0] == frame_times('shoutout', shoutout, 15, 4, 32)
     assert frame_times('username', {'details': ['a', 'b', 'c']}, 10, 4)[0] == 0.6
     assert len(frame_times('username', {'details': ['a', 'b', 'c']}, 10, 4)) == 3
     assert len(frame_times('versus', {'riders': []}, 30, 4)) >= 1

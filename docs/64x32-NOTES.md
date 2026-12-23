@@ -193,7 +193,7 @@ from Joel's notes on real-data mock-ups of his first Vision Tread run:
 
 ### Shoutout card (both boards, 2026-12-22)
 
-The card puts the 14 px `MEGAPHONE_SMALL` on the left, centred on the rows, with the instructor, `SHOUTED`, `YOU OUT` and `AT 18:32` centred in columns 17-63, where 64 rows stack the 18 px megaphone over them. The quote is always the 4x6 font on 32 rows, 3 lines a page with the signature on row 31 (64 rows: the 5x8, 5 lines, unless a word is too wide), so a quote takes more pages: Jen's 50-bootcamps shoutout is 15 s against 11 s. No quote mark on 32 rows (no room above the first line). No confetti behind the quote on either height: on 32 rows the specks sat in the 4x6 letters (Joel's pick, 2026-12-22).
+The card puts the 14 px `MEGAPHONE_SMALL` on the left, centred on the rows, with the instructor, `SHOUTED`, `YOU OUT` and `AT 18:32` centred in columns 17-63, where 64 rows stack the 18 px megaphone over them. The quote is always the 4x6 font on 32 rows, 15 a line and 3 lines a page with the signature on row 31 (64 rows: the 5x8, 5 lines, unless a word is too wide), so a quote takes more pages; past 2 pages it tightens to 16 a line and 4 lines (one blank row between lines, `TIGHT`), which brings Jen's 50-bootcamps shoutout from 3 pages to 2, as on 64 rows (Joel, 2026-12-22: tighten only when needed). No quote mark on 32 rows (no room above the first line). No confetti behind the quote on either height: on 32 rows the specks sat in the 4x6 letters (Joel's pick, 2026-12-22).
 
 ### Lifetime disciplines use icon pages (done)
 64x64 shows the lifetime counts as pages of four icon tiles (2x2). 64x32

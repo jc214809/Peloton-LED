@@ -16,10 +16,12 @@ import requests
 from .feeds.shoutouts import (
     NOT_AVAILABLE,
     STREAM_LIMIT,
+    birth_month_day,
     caption_segments,
     captions_playlist,
     find_shoutout,
     live_class,
+    on_birthday,
     parse_cues,
     stream_error,
     stream_handle,
@@ -44,6 +46,12 @@ class ShoutoutMixin:
     def _init_shoutout_state(self):
         # {workout ID: monotonic time to ask again}, after a failed check.
         self._shoutout_retry = {}
+        # The rider's birthday as (month, day), from the profile (`_profile`); in memory only.
+        self._birth_month_day = None
+
+    def _note_birthday(self, profile):
+        """Keep the month and day of the profile's birthday (for birthday shoutouts), never the year or the snapshot."""
+        self._birth_month_day = birth_month_day(profile.get('birthday')) if isinstance(profile, dict) else None
 
     def _shoutout_handles(self, me):
         """The rider's current leaderboard name, then the other names they've used (display.shoutout_usernames)."""
@@ -56,6 +64,7 @@ class ShoutoutMixin:
         if not handles:
             return
         now = time.time() if now is None else now
+        tz = self.config.get('timezone') or (me or {}).get('timezone')
         with self._lock:
             checked = set(self._data.get('shoutout_checked') or [])
         for workout in workouts:
@@ -69,6 +78,7 @@ class ShoutoutMixin:
                 continue
             if not live['posted'] or time.monotonic() < self._shoutout_retry.get(live['workout_id'], 0):
                 continue
+            live['birthday'] = on_birthday(live['start'], self._birth_month_day, tz)
             self._check_shoutout(client, live, handles, _milestones(live, workouts, count_totals))
 
     def _check_shoutout(self, client, live, handles, milestones):
@@ -83,7 +93,7 @@ class ShoutoutMixin:
             logger.warning('Shoutout check for %s failed (%s); asking again in an hour', identity[:8], _reason(exc))
             self._shoutout_retry[identity] = time.monotonic() + SHOUTOUT_RETRY_SECONDS
             return
-        found = find_shoutout(cues, handles, milestones)
+        found = find_shoutout(cues, handles, milestones, live.get('birthday', False))
         logger.info('Shoutout check for %s: %s', identity[:8], 'called out' if found else f'not called out ({len(cues)} cues)')
         entry = None
         if found:
